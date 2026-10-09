@@ -384,15 +384,18 @@ def _soundtrack(work: Path, ref: Path):
                          capture_output=True, check=True).stdout
     orig = np.frombuffer(raw, dtype=np.float32).astype(np.float64)
     se = int(STRETCH_END * SR)
-    slow = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-af", f"atempo={1 / STRETCH:.4f}",
-                           "-f", "f32le", "-"], input=orig[:se].astype(np.float32).tobytes(), capture_output=True, check=True).stdout
-    slow = np.frombuffer(slow, dtype=np.float32).astype(np.float64)       # 음높이는 그대로, 속도만 느리게
-    xf = int(0.03 * SR); head = slow.copy(); tail = orig[se:].copy()
-    head[-xf:] *= np.linspace(1, 0, xf); tail[:xf] *= np.linspace(0, 1, xf)
-    body = np.concatenate([head[:-xf], head[-xf:] + tail[:xf], tail[xf:]])
+    if se == 0:
+        body = orig.copy()
+    else:
+        slow = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-af", f"atempo={1 / STRETCH:.4f}",
+                             "-f", "f32le", "-"], input=orig[:se].astype(np.float32).tobytes(), capture_output=True, check=True).stdout
+        slow = np.frombuffer(slow, dtype=np.float32).astype(np.float64)     # 음높이는 그대로, 속도만 느리게
+        xf = int(0.03 * SR); head = slow.copy(); tail = orig[se:].copy()
+        head[-xf:] *= np.linspace(1, 0, xf); tail[:xf] *= np.linspace(0, 1, xf)
+        body = np.concatenate([head[:-xf], head[-xf:] + tail[:xf], tail[xf:]])
     buf = np.zeros(int(SR * (TOTAL_BODY + EXTRA))); n = min(body.size, buf.size)
     buf[:n] = body[:n]; fade = int(SR * 0.04); buf[n - fade:n] *= np.linspace(1, 0, fade)
-    Wt = lambda t: t * STRETCH if t < STRETCH_END else t + EXTRA           # 원본 시각 → 늘린 뒤 시각
+    Wt = lambda t: t * STRETCH if t < STRETCH_END else t + EXTRA          # 원본 시각 → 늘린 뒤 시각
     def put(sig, at, g):
         i = int(at * SR); k = min(sig.size, buf.size - i)
         if k > 0: buf[i:i + k] += sig[:k] * g
@@ -408,9 +411,23 @@ def _soundtrack(work: Path, ref: Path):
     return wav, _envelope(orig)
 
 
-def render(ref: str | None = None, frames: list | None = None) -> Path:
+def _mode(curtain: bool):
+    """A. 커튼 버전 〈고요한 학예회〉 / B. 커튼 없는 버전 (원본 속도 그대로)"""
+    global CURTAIN, OPEN, STRETCH, STRETCH_END, EXTRA, TOTAL
+    if curtain:
+        CURTAIN, OPEN, STRETCH = 1.5, 1.0, 1.4
+    else:
+        CURTAIN, OPEN, STRETCH = 0.0, 0.0, 1.0
+    STRETCH_END = OPEN / STRETCH
+    EXTRA = (STRETCH - 1) * STRETCH_END
+    TOTAL = CURTAIN + TOTAL_BODY + EXTRA
+
+
+def render(ref: str | None = None, frames: list | None = None, curtain: bool = True) -> Path:
+    _mode(curtain)
     ref = Path(ref) if ref else REF
-    work = OUT / NAME
+    name = NAME if curtain else f"{NAME}-nocurtain"                    # A: 커튼 버전 / B: 커튼 없는 버전
+    work = OUT / name
     work.mkdir(parents=True, exist_ok=True)
     wav, env = _soundtrack(work, ref)
     from playwright.sync_api import sync_playwright
@@ -432,7 +449,7 @@ def render(ref: str | None = None, frames: list | None = None) -> Path:
             enc.stdin.write(pg.screenshot(type="jpeg", quality=92))
         enc.stdin.close(); enc.wait()
         b.close()
-    final = OUT / f"{NAME}.mp4"
+    final = OUT / f"{name}.mp4"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(silent), "-i", str(wav), "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
                     "-ar", str(SR), "-shortest", str(final)], check=True)
     return final
