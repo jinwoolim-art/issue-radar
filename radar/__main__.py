@@ -95,6 +95,9 @@ def main():
     if cmd == "shorts2":
         from . import shorts_anim
         print("숏폼 샘플(v2 움직임) →", shorts_anim.render(sys.argv[2]))
+    if cmd == "skit":        # 콩트 숏폼: 로봇 둘이 티격태격 (센 버전)
+        from . import shorts_skit
+        print("콩트 숏폼 →", shorts_skit.render(sys.argv[2]))
     if cmd == "sprites":     # 스토리용 캐릭터 디자인 시트 (픽셀 규칙 확인용)
         from . import story_pixel
         print("디자인 시트 →", story_pixel.design_sheet())
