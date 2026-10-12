@@ -975,7 +975,7 @@ def _page(sc: dict, i: int, n: int, speech: float, offset: float = 0.0, chirp: f
             f'<div class="top"><span class="kicker">{_fmt(keyword) if intro else ""}</span><span class="dots">{dots}</span></div>'
             f'<div class="stage">{_body(sc)}</div><canvas id="fx" width="1080" height="1920"></canvas><div class="cap">{_caption(sc["narration"])}</div>'
             f'<div id="bang">!</div><div id="news">{html.escape(intro_text)}</div><canvas id="bot" width="16" height="17"></canvas><canvas id="topfx" width="1080" height="1920"></canvas>'
-            f'<div class="tag">샘플 · 자료: 장면표 출처 참조</div><script>{js}</script></body></html>')
+            f'<div class="tag">출처는 설명란에</div><script>{js}</script></body></html>')
 
 
 def render(spec_path: str) -> Path:
