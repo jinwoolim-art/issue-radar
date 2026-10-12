@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BBIBIK Uploader</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+main{max-width:980px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:start}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+.acc{display:flex;gap:12px;flex-wrap:wrap}
+.acc button{flex:1;min-width:200px}
+button{font:inherit;font-weight:700;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:10px 14px;cursor:pointer}
+button.primary{background:#fe2c55;border-color:#fe2c55;color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.sel{outline:3px solid var(--hot)}
+.who{display:flex;align-items:center;gap:12px}
+.who img{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--line)}
+.list{display:flex;flex-direction:column;gap:10px}
+.vid{display:flex;gap:12px;align-items:center;text-align:left;width:100%}
+.vid.on{outline:3px solid var(--hot)}
+.vid small{color:var(--mute);display:block;font-weight:400}
+video{width:100%;max-height:520px;border-radius:12px;background:#000}
+label{display:block;font-weight:700;margin:16px 0 6px}
+textarea,select{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+textarea{min-height:150px}
+.row{display:flex;gap:18px;flex-wrap:wrap}
+.row label{font-weight:400;margin:0;display:flex;gap:6px;align-items:center}
+.note{font-size:13px;color:var(--mute);margin-top:6px}
+.err{color:#fe2c55;font-weight:700}
+.ok{color:#2fbf71;font-weight:700}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--fg)}
+#offline{display:none}
+</style>
+</head>
+<body>
+<main>
+<nav><b>BBIBIK Uploader</b><a href="../index.html">About</a><a href="../privacy">Privacy</a><a href="../terms">Terms</a></nav>
+<h1>Post to TikTok</h1>
+<p class="sub">Internal tool for the BBIBIK CREW operator · 삐빅 크루 운영자 전용</p>
+
+<div class="card" id="offline"><p class="err">Local uploader is not running.</p><p class="note">On the operator's Mac run <code>python -m radar uploader</code>, then reload this page. If Chrome asks to access devices on your local network, click Allow.</p></div>
+
+<section class="card">
+<h2 style="margin-top:0">1. TikTok account</h2>
+<div class="acc">
+  <button id="acc-crew" data-ch="crew">삐빅 크루 @bbibik_crew</button>
+  <button id="acc-ai" data-ch="ai">삐빅 AI @bbibik_ai</button>
+  <button id="acc-test" data-ch="test">Test account</button>
+</div>
+<div id="accinfo" class="note"></div>
+</section>
+
+<div class="grid">
+<section class="card">
+<h2 style="margin-top:0">2. Choose a video</h2>
+<div class="list" id="videos"></div>
+</section>
+
+<section class="card" id="form">
+<h2 style="margin-top:0">3. Post settings</h2>
+<div id="posting" class="who"></div>
+<video id="preview" controls playsinline></video>
+
+<label for="caption">Caption</label>
+<textarea id="caption" maxlength="2200"></textarea>
+<div class="note"><span id="cc">0</span> / 2200</div>
+
+<label for="privacy">Who can view this video</label>
+<select id="privacy"><option value="" selected disabled>Select privacy</option></select>
+<div class="note" id="privnote"></div>
+
+<label>Allow users to</label>
+<div class="row">
+  <label><input type="checkbox" id="c-comment"> Comment</label>
+  <label><input type="checkbox" id="c-duet"> Duet</label>
+  <label><input type="checkbox" id="c-stitch"> Stitch</label>
+</div>
+
+<label>Disclose video content</label>
+<div class="row"><label><input type="checkbox" id="commercial"> This video promotes a brand, product or service</label></div>
+<div id="comopts" style="display:none;margin-top:8px">
+  <div class="row">
+    <label><input type="checkbox" id="c-own"> Your brand</label>
+    <label><input type="checkbox" id="c-branded"> Branded content</label>
+  </div>
+  <div class="note" id="comnote"></div>
+</div>
+
+<label>AI-generated content</label>
+<div class="row"><label><input type="checkbox" id="aigc" checked> Label this video as AI-generated (AI voice and animation)</label></div>
+
+<p class="note" id="declare">By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>.</p>
+
+<div class="row" style="margin-top:12px">
+  <button class="primary" id="post" disabled>Post to TikTok</button>
+  <button id="draft" disabled>Send to TikTok drafts</button>
+</div>
+<p id="result" class="note"></p>
+</section>
+</div>
+
+<footer>© 2026 BBIBIK CREW · bbibik.crew@gmail.com</footer>
+</main>
+<script>
+const API = 'http://127.0.0.1:8791/api';
+const $ = id => document.getElementById(id);
+let ch = null, vids = [], cur = null, creator = null;
+const j = (p, o) => fetch(API + p, o).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status); return d; });
+
+async function boot() {
+  try { await j('/ping'); } catch { $('offline').style.display = 'block'; return; }
+  try { const acc = await j('/accounts');
+    const L = {crew: '삐빅 크루 @bbibik_crew', ai: '삐빅 AI @bbibik_ai', test: 'Test account'};
+    for (const c of ['crew', 'ai', 'test']) { const a = acc[c], b = $('acc-' + c);
+      b.textContent = (a.connected && c === 'test' ? `${a.nickname} @${a.username}` : L[c]) + (a.connected ? ' · connected' : ' · connect'); b.dataset.connected = a.connected ? 1 : ''; }
+  } catch (e) { $('accinfo').innerHTML = `<span class="err">${e.message}</span>`; }
+  vids = await j('/videos'); renderVideos();
+}
+
+document.querySelectorAll('.acc button').forEach(b => b.onclick = async () => {
+  if (!b.dataset.connected) { const {url} = await j('/login?ch=' + b.dataset.ch); location.href = url; return; }
+  ch = b.dataset.ch; document.querySelectorAll('.acc button').forEach(x => x.classList.toggle('sel', x === b));
+  $('accinfo').textContent = 'Loading creator info…';
+  try { creator = await j('/creator?ch=' + ch); $('accinfo').textContent = ''; } catch (e) { creator = null; $('accinfo').innerHTML = `<span class="err">${e.message}</span>`; }
+  renderVideos(); fillForm();
+});
+
+function renderVideos() {
+  const list = vids.filter(v => !ch || v.ch === ch || ch === 'test');
+  $('videos').innerHTML = list.length ? '' : '<p class="note">No videos in the queue for this account.</p>';
+  for (const v of list) { const b = document.createElement('button'); b.className = 'vid' + (cur && cur.id === v.id ? ' on' : '');
+    b.innerHTML = `<span><span class="pill">${v.ch === 'ai' ? '삐빅 AI' : '삐빅 크루'}</span> ${v.title}<small>${v.duration}s</small></span>`;
+    b.onclick = () => { cur = v; renderVideos(); fillForm(); }; $('videos').appendChild(b); }
+}
+
+function fillForm() {
+  if (creator) $('posting').innerHTML = `<img src="${creator.creator_avatar_url || ''}" alt=""><div><b>${creator.creator_nickname || ''}</b><div class="note">Posting to @${creator.creator_username || ''}</div></div>`;
+  const sel = $('privacy'); sel.innerHTML = '<option value="" selected disabled>Select privacy</option>';
+  const names = {PUBLIC_TO_EVERYONE: 'Everyone', MUTUAL_FOLLOW_FRIENDS: 'Friends', FOLLOWER_OF_CREATOR: 'Followers', SELF_ONLY: 'Only me'};
+  for (const o of (creator && creator.privacy_level_options) || []) sel.insertAdjacentHTML('beforeend', `<option value="${o}">${names[o] || o}</option>`);
+  for (const [id, key] of [['c-comment', 'comment_disabled'], ['c-duet', 'duet_disabled'], ['c-stitch', 'stitch_disabled']]) {
+    $(id).disabled = !!(creator && creator[key]); if ($(id).disabled) $(id).checked = false; }
+  if (cur) { $('preview').src = API + '/video/' + cur.id; $('caption').value = cur.caption; $('cc').textContent = cur.caption.length;
+    const max = creator && creator.max_video_post_duration_sec;
+    $('result').innerHTML = max && cur.duration > max ? `<span class="err">This video is longer than the ${max}s limit for this account.</span>` : ''; }
+  check();
+}
+
+function check() {
+  const com = $('commercial').checked, own = $('c-own').checked, br = $('c-branded').checked;
+  $('comopts').style.display = com ? 'block' : 'none';
+  const so = [...$('privacy').options].find(o => o.value === 'SELF_ONLY');
+  if (so) so.disabled = br;                                   // 협찬 콘텐츠는 '나만 보기' 불가
+  if (br && $('privacy').value === 'SELF_ONLY') $('privacy').value = '';
+  $('comnote').textContent = br ? "Your video will be labeled as 'Paid partnership'." : own ? "Your video will be labeled as 'Promotional content'." : com ? 'Select at least one option.' : '';
+  $('declare').innerHTML = br
+    ? `By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Branded Content Policy</a> and <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>.`
+    : `By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>.`;
+  const max = creator && creator.max_video_post_duration_sec, tooLong = cur && max && cur.duration > max;
+  const ready = ch && creator && cur && (cur.ch === ch || ch === 'test') && !tooLong;
+  $('post').disabled = !(ready && $('privacy').value && (!com || own || br));
+  $('draft').disabled = !ready;
+}
+['privacy', 'commercial', 'c-own', 'c-branded'].forEach(id => $(id).addEventListener('change', check));
+$('caption').addEventListener('input', () => $('cc').textContent = $('caption').value.length);
+
+async function send(mode) {
+  $('post').disabled = $('draft').disabled = true; $('result').textContent = 'Uploading…';
+  try {
+    const body = {ch, id: cur.id, mode, caption: $('caption').value, privacy: $('privacy').value,
+      allow_comment: $('c-comment').checked, allow_duet: $('c-duet').checked, allow_stitch: $('c-stitch').checked,
+      commercial: {on: $('commercial').checked, your_brand: $('c-own').checked, branded: $('c-branded').checked}, is_aigc: $('aigc').checked};
+    const {publish_id} = await j('/post', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    for (let i = 0; i < 40; i++) {
+      const st = await j(`/status?ch=${ch}&publish_id=${encodeURIComponent(publish_id)}`);
+      $('result').textContent = 'Status: ' + st.status;
+      if (st.status === 'PUBLISH_COMPLETE') { $('result').innerHTML = '<span class="ok">Posted. It may take a few minutes to appear on your TikTok profile.</span>'; break; }
+      if (st.status === 'SEND_TO_USER_INBOX') { $('result').innerHTML = '<span class="ok">Sent to your TikTok inbox. Open the TikTok app to finish posting.</span>'; break; }
+      if (st.status === 'FAILED') { $('result').innerHTML = `<span class="err">Failed: ${st.fail_reason || ''}</span>`; break; }
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  } catch (e) { $('result').innerHTML = `<span class="err">${e.message}</span>`; }
+  check();
+}
+$('post').onclick = () => send('direct');
+$('draft').onclick = () => send('inbox');
+boot();
+</script>
+</body>
+</html>

@@ -32,7 +32,7 @@ DATA = ROOT / "data"
 REDIRECT = "https://bbibik.pages.dev/tiktok/callback"
 SCOPES = "user.info.basic,video.upload,video.publish"
 API = "https://open.tiktokapis.com/v2"
-EXPECT = {"crew": "bbibik_crew", "ai": "bbibik_ai"}
+EXPECT = {"crew": "bbibik_crew", "ai": "bbibik_ai", "test": "bbibik_test"}   # test: 심사용 비공개 테스트 계정
 
 
 def _keys():
@@ -53,16 +53,32 @@ def _save(ch: str, d: dict):
     p = _tok(ch); p.write_text(json.dumps(d)); p.chmod(0o600)
 
 
-def login(ch: str, wait: int = 300) -> str:
+def auth_url(ch: str) -> tuple:
+    """틱톡 승인 주소 + (state, verifier) — 업로드 화면(서버)과 터미널 로그인이 함께 쓴다"""
     if ch not in EXPECT:
-        raise SystemExit("채널은 crew 또는 ai")
-    key, sec = _keys()
-    state = secrets.token_urlsafe(16)
+        raise SystemExit("채널은 crew / ai / test")
+    key, _ = _keys()
+    state = f"{ch}.{secrets.token_urlsafe(16)}"
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     url = "https://www.tiktok.com/v2/auth/authorize/?" + urllib.parse.urlencode({
         "client_key": key, "scope": SCOPES, "response_type": "code", "redirect_uri": REDIRECT, "state": state,
         "code_challenge": challenge, "code_challenge_method": "S256"})
+    return url, state, verifier
+
+
+def exchange(ch: str, code: str, verifier: str) -> str:
+    key, sec = _keys()
+    d = httpx.post(f"{API}/oauth/token/", data={"client_key": key, "client_secret": sec, "code": code,
+                   "grant_type": "authorization_code", "redirect_uri": REDIRECT, "code_verifier": verifier}, timeout=30).json()
+    if "access_token" not in d:
+        raise SystemExit(f"토큰 발급 실패: {d.get('error')} {d.get('error_description')}")
+    _save(ch, d)
+    return whoami(ch)
+
+
+def login(ch: str, wait: int = 300) -> str:
+    url, state, verifier = auth_url(ch)
     subprocess.run(["pbcopy"], input=b"")          # 예전에 복사한 주소를 잘못 읽지 않게 비워 둔다
     webbrowser.open(url)
     print(f"브라우저에서 @{EXPECT[ch]} 계정으로 승인 → 콜백 페이지의 [주소 복사] 를 누르세요 (최대 {wait // 60}분 대기)")
@@ -79,13 +95,7 @@ def login(ch: str, wait: int = 300) -> str:
     subprocess.run(["pbcopy"], input=b"")          # 클립보드에 남은 인증 코드 지우기
     if not code:
         raise SystemExit("시간 안에 승인 주소를 못 받았습니다")
-    r = httpx.post(f"{API}/oauth/token/", data={"client_key": key, "client_secret": sec, "code": code,
-                   "grant_type": "authorization_code", "redirect_uri": REDIRECT, "code_verifier": verifier}, timeout=30)
-    d = r.json()
-    if "access_token" not in d:
-        raise SystemExit(f"토큰 발급 실패: {d.get('error')} {d.get('error_description')}")
-    _save(ch, d)
-    return whoami(ch)
+    return exchange(ch, code, verifier)
 
 
 def _access(ch: str) -> str:
@@ -117,7 +127,9 @@ def whoami(ch: str) -> str:
     r = httpx.get(f"{API}/user/info/", params={"fields": "open_id,display_name"},
                   headers={"Authorization": f"Bearer {_access(ch)}"}, timeout=30).json()
     name = r.get("data", {}).get("user", {}).get("display_name", "?")
-    want = {"crew": "삐빅 크루", "ai": "삐빅 AI"}[ch]
+    want = {"crew": "삐빅 크루", "ai": "삐빅 AI"}.get(ch)
+    if not want:
+        return f"{name} (테스트 계정)"
     return f"{name} " + ("✅" if name.replace(" ", "") == want.replace(" ", "") else f"⚠️ 기대한 계정은 '{want}'")
 
 
@@ -171,3 +183,19 @@ def upload(kit_path: str, mode: str = "inbox", dry: bool = False) -> list:
 
 if __name__ == "__main__":
     print(upload(sys.argv[1], "direct" if "--direct" in sys.argv else "inbox", dry="--dry" in sys.argv))
+
+
+def start_post(ch: str, f: Path, mode: str, post_info: dict | None = None) -> str:
+    """영상 하나 보내기 → publish_id. mode: direct(post_info 필요) / inbox"""
+    size = f.stat().st_size
+    src = {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": size, "total_chunk_count": 1}
+    if mode == "inbox":
+        d = _post(ch, "/post/publish/inbox/video/init/", {"source_info": src})
+    else:
+        d = _post(ch, "/post/publish/video/init/", {"source_info": src, "post_info": post_info})
+    _send(d["upload_url"], f)
+    return d["publish_id"]
+
+
+def post_status(ch: str, pid: str) -> dict:
+    return _post(ch, "/post/publish/status/fetch/", {"publish_id": pid})

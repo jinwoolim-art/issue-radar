@@ -111,6 +111,10 @@ def main():
         from . import tt_upload
         tt_upload.upload(sys.argv[2], "direct" if "--direct" in sys.argv else "inbox", dry="--dry" in sys.argv)
         return
+    if cmd == "uploader":    # 업로드 화면(bbibik.pages.dev/app)용 로컬 서버
+        from . import uploader_server
+        uploader_server.serve(open_app="--no-open" not in sys.argv)
+        return
     if cmd == "skit":        # 콩트 숏폼: 로봇 둘이 티격태격 (센 버전)
         from . import shorts_skit
         print("콩트 숏폼 →", shorts_skit.render(sys.argv[2]))

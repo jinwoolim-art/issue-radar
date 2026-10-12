@@ -2,15 +2,23 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TikTok 연결 — BBIBIK Uploader</title><link rel="stylesheet" href="../style.css"></head>
 <body><main>
-<nav><b>BBIBIK CREW</b><a href="../index.html">소개</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></nav>
+<nav><b>BBIBIK CREW</b><a href="../app/">Uploader</a><a href="../privacy">Privacy</a><a href="../terms">Terms</a></nav>
 <h1>TikTok 연결 확인</h1>
 <p class="sub">BBIBIK Uploader (운영자 내부용) · Internal tool for the BBIBIK CREW operator</p>
-<div class="card" id="box">처리 중…</div>
+<div class="card" id="box">Connecting… 연결 중…</div>
 <script>
 const q = new URLSearchParams(location.search), box = document.getElementById('box');
-if (q.get('code')) {
-  box.innerHTML = '<p>연결 승인 완료. 아래 버튼만 누르면 업로드 도구가 자동으로 받아 갑니다. (붙여 넣기 필요 없음)</p><p class="sub">Approved. Press the button and the uploader picks it up automatically.</p><button id="cp" style="font:inherit;padding:8px 14px;border-radius:8px;cursor:pointer">주소 복사 Copy URL</button>';
+const copyBtn = () => {
+  box.insertAdjacentHTML('beforeend', '<p class="sub">터미널 로그인이라면 아래 버튼만 누르세요. (붙여 넣기 필요 없음)</p><button id="cp" style="font:inherit;padding:8px 14px;border-radius:8px;cursor:pointer">주소 복사 Copy URL</button>');
   document.getElementById('cp').onclick = () => navigator.clipboard.writeText(location.href).then(() => document.getElementById('cp').textContent = '복사됨 ✓', () => prompt('', location.href));
-} else box.textContent = q.get('error_description') || q.get('error') || '받은 코드가 없습니다. No authorization code received.';
+};
+if (!q.get('code')) box.textContent = q.get('error_description') || q.get('error') || 'No authorization code received. 받은 코드가 없습니다.';
+else fetch('http://127.0.0.1:8791/api/callback?' + new URLSearchParams({code: q.get('code'), state: q.get('state') || ''}))
+  .then(r => r.json().then(d => ({ok: r.ok, d})))
+  .then(({ok, d}) => {
+    if (ok) { box.innerHTML = `<p><b>Connected:</b> ${d.who}</p><p class="sub">Returning to the uploader… 업로드 화면으로 돌아갑니다.</p>`; setTimeout(() => location.href = '../app/', 1500); }
+    else { box.innerHTML = `<p>${d.error}</p>`; copyBtn(); }
+  })
+  .catch(() => { box.innerHTML = '<p>Approved. 승인 완료.</p>'; copyBtn(); });
 </script>
 </main></body></html>
