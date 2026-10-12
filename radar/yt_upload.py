@@ -24,7 +24,8 @@ from .shorts import ROOT
 
 DATA = ROOT / "data"
 SECRET = DATA / "yt_client_secret.json"
-SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"]
+SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly",
+          "https://www.googleapis.com/auth/youtube.force-ssl"]   # force-ssl: 올린 영상의 제목·설명·공개 상태 수정
 CATEGORY = {"ai": "28", "crew": "26"}      # 28 과학기술, 26 노하우/스타일
 EXPECT = {"ai": "삐빅 AI", "crew": "삐빅 크루"}
 
@@ -105,3 +106,19 @@ def upload(kit_path: str, dry: bool = False, private_test: bool = False) -> list
 
 if __name__ == "__main__":
     print(upload(sys.argv[1], dry="--dry" in sys.argv))
+
+
+def update(ch: str, video_id: str, title: str | None = None, desc: str | None = None, tags: list | None = None,
+           privacy: str | None = None, publish_at: str | None = None) -> dict:
+    """이미 올린 영상 고치기: 제목·설명·태그·공개 상태(public/private/unlisted)·예약 시각"""
+    yt = _service(ch)
+    cur = yt.videos().list(part="snippet,status", id=video_id).execute()["items"][0]
+    sn, st = cur["snippet"], cur["status"]
+    if title: sn["title"] = title[:100]
+    if desc: sn["description"] = desc[:5000]
+    if tags is not None: sn["tags"] = tags
+    if privacy: st["privacyStatus"] = privacy
+    if publish_at: st["privacyStatus"], st["publishAt"] = "private", publish_at
+    body = {"id": video_id, "snippet": {k: sn[k] for k in ("title", "description", "tags", "categoryId") if k in sn},
+            "status": {k: st[k] for k in ("privacyStatus", "publishAt", "selfDeclaredMadeForKids") if k in st}}
+    return yt.videos().update(part="snippet,status", body=body).execute()
