@@ -95,6 +95,14 @@ def main():
     if cmd == "shorts2":
         from . import shorts_anim
         print("숏폼 샘플(v2 움직임) →", shorts_anim.render(sys.argv[2]))
+    if cmd == "yt-login":    # 유튜브 채널 연결 (crew / ai)
+        from . import yt_upload
+        print("연결된 채널 →", yt_upload.login(sys.argv[2]))
+        return
+    if cmd == "yt-upload":   # 업로드 키트 → 유튜브 (--dry 목록만, --private-test 비공개 테스트)
+        from . import yt_upload
+        yt_upload.upload(sys.argv[2], dry="--dry" in sys.argv, private_test="--private-test" in sys.argv)
+        return
     if cmd == "skit":        # 콩트 숏폼: 로봇 둘이 티격태격 (센 버전)
         from . import shorts_skit
         print("콩트 숏폼 →", shorts_skit.render(sys.argv[2]))
