@@ -9,7 +9,7 @@
 <script>
 const q = new URLSearchParams(location.search), box = document.getElementById('box');
 if (q.get('code')) {
-  box.innerHTML = '<p>연결 승인 완료. 아래 버튼으로 전체 주소를 복사해 업로드 도구(터미널)에 붙여 넣으세요.</p><p class="sub">Approved. Copy this page address and paste it into the uploader.</p><button id="cp" style="font:inherit;padding:8px 14px;border-radius:8px;cursor:pointer">주소 복사 Copy URL</button>';
+  box.innerHTML = '<p>연결 승인 완료. 아래 버튼만 누르면 업로드 도구가 자동으로 받아 갑니다. (붙여 넣기 필요 없음)</p><p class="sub">Approved. Press the button and the uploader picks it up automatically.</p><button id="cp" style="font:inherit;padding:8px 14px;border-radius:8px;cursor:pointer">주소 복사 Copy URL</button>';
   document.getElementById('cp').onclick = () => navigator.clipboard.writeText(location.href).then(() => document.getElementById('cp').textContent = '복사됨 ✓', () => prompt('', location.href));
 } else box.textContent = q.get('error_description') || q.get('error') || '받은 코드가 없습니다. No authorization code received.';
 </script>
