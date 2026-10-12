@@ -392,8 +392,8 @@ def render(spec_path: str) -> Path:
         hp_from = beats[-1]["hp"] if beats else [100, 100]
         quiz = b.get("quiz") or (beats[-1].get("quiz") if beats else None)
         quiz_new = bool(b.get("quiz", {}).get("opts"))
-        if quiz and not b.get("quiz") and beats:      # 퀴즈 보기는 다음 마디에도 남겨 둔다(선택·정답 표시만 갱신)
-            quiz = {"opts": quiz.get("opts")}
+        if quiz and not b.get("quiz") and beats:      # 퀴즈 보기는 다음 마디에도 남겨 둔다(선택·정답 표시만 갱신), 숨겼으면 계속 숨김
+            quiz = {"opts": quiz.get("opts"), **({"hide": True} if quiz.get("hide") else {})}
         elif b.get("quiz") and not b["quiz"].get("opts") and beats and beats[-1].get("quiz"):
             quiz = {**beats[-1]["quiz"], **b["quiz"]}
         beats.append({**b, "hp": b.get("hp", hp_from), "hp_from": hp_from, "quiz": quiz, "quiz_new": quiz_new, "t0": round(t, 3), "t1": round(t + dur, 3), "v0": round(v0, 3), "v1": round(v0 + speech, 3),
