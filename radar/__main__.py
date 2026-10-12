@@ -103,6 +103,14 @@ def main():
         from . import yt_upload
         yt_upload.upload(sys.argv[2], dry="--dry" in sys.argv, private_test="--private-test" in sys.argv)
         return
+    if cmd == "tt-login":    # 틱톡 계정 연결 (crew / ai)
+        from . import tt_upload
+        print("연결된 틱톡 계정 →", tt_upload.login(sys.argv[2]))
+        return
+    if cmd == "tt-upload":   # 업로드 키트 → 틱톡 (--inbox 받은편지함 초안[기본] / --direct 바로 게시, --dry 목록만)
+        from . import tt_upload
+        tt_upload.upload(sys.argv[2], "direct" if "--direct" in sys.argv else "inbox", dry="--dry" in sys.argv)
+        return
     if cmd == "skit":        # 콩트 숏폼: 로봇 둘이 티격태격 (센 버전)
         from . import shorts_skit
         print("콩트 숏폼 →", shorts_skit.render(sys.argv[2]))
