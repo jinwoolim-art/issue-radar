@@ -113,12 +113,12 @@ def _post(ch: str, path: str, body: dict) -> dict:
 
 
 def whoami(ch: str) -> str:
-    r = httpx.get(f"{API}/user/info/", params={"fields": "open_id,display_name,username"},
+    # username은 user.info.profile 권한이 있어야 해서, 기본 권한으로 읽히는 표시 이름으로 확인한다
+    r = httpx.get(f"{API}/user/info/", params={"fields": "open_id,display_name"},
                   headers={"Authorization": f"Bearer {_access(ch)}"}, timeout=30).json()
-    u = r.get("data", {}).get("user", {})
-    name = u.get("username") or u.get("display_name") or "?"
-    ok = "✅" if name == EXPECT[ch] else f"(기대한 계정 @{EXPECT[ch]} — 표시 이름만 받은 경우 화면으로 확인)"
-    return f"@{u.get('username', '?')} / {u.get('display_name', '?')} {ok}"
+    name = r.get("data", {}).get("user", {}).get("display_name", "?")
+    want = {"crew": "삐빅 크루", "ai": "삐빅 AI"}[ch]
+    return f"{name} " + ("✅" if name.replace(" ", "") == want.replace(" ", "") else f"⚠️ 기대한 계정은 '{want}'")
 
 
 def creator(ch: str) -> dict:
