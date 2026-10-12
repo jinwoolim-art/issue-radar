@@ -74,6 +74,21 @@ def _sfx(kind: str) -> np.ndarray:
             x = t(d); ph = 2 * np.pi * f * x
             parts.append((np.sign(np.sin(ph)) * 0.18 + np.sin(2 * ph) * 0.1) * _env(x.size, 0.005, d))
         return np.concatenate(parts)
+    if kind == "punch":       # 퍽
+        x = t(0.22); n = rng.normal(0, 1, x.size)
+        return (np.sin(2 * np.pi * 70 * x) * 0.9 + n * 0.6) * np.exp(-x * 22)
+    if kind == "bell":        # 땡~ 라운드 종
+        x = t(1.2)
+        return sum(np.sin(2 * np.pi * f * x) * a for f, a in ((880, .4), (1320, .25), (2200, .15))) * np.exp(-x * 3)
+    if kind == "tick":        # 째깍
+        x = t(0.08)
+        return np.sin(2 * np.pi * 1800 * x) * np.exp(-x * 60) * 0.6
+    if kind == "cheer":       # 와아 — 걸러낸 잡음이 부풀었다 가라앉음
+        x = t(1.6); n = rng.normal(0, 1, x.size)
+        out = np.zeros_like(n); y = 0.0
+        for i in range(n.size):
+            y += 0.12 * (n[i] - y); out[i] = y
+        return out / np.abs(out).max() * 0.5 * np.sin(np.pi * x / 1.6) ** 0.7
     raise ValueError(kind)
 
 
@@ -137,6 +152,24 @@ body{width:1080px;height:1920px;overflow:hidden;background:#000;font-family:"App
  font-size:50px;font-weight:700;line-height:1.35;color:#fff}
 #sub b{display:inline-block;font-size:36px;font-weight:900;padding:4px 16px;border-radius:12px;margin-right:16px;vertical-align:4px;color:#111}
 #sub:empty{display:none}
+body.quiz #stamp{top:610px;right:50px}body.quiz #meme{top:150px;height:520px;font-size:124px}body.quiz #meme.long{font-size:100px}
+#hud{position:absolute;left:40px;right:40px;top:70px;display:none;z-index:7}
+body.fight #hud{display:block}
+#hud .row{display:flex;justify-content:space-between;align-items:center;gap:20px}
+#hud .bar{flex:1;height:58px;background:#3a0d14;border:8px solid #000;position:relative;overflow:hidden}
+#hud .bar i{position:absolute;top:0;bottom:0;background:linear-gradient(#ffe03a,#ff9f1c)}
+#hud .bar.l i{right:0}#hud .bar.r i{left:0}
+#hud .vs{font-weight:900;font-size:64px;color:#fff;-webkit-text-stroke:10px #000;paint-order:stroke fill}
+#hud .nm{display:flex;justify-content:space-between;margin-top:14px;font-weight:900;font-size:50px;color:#fff;-webkit-text-stroke:9px #000;paint-order:stroke fill}
+#opts{position:absolute;left:70px;right:70px;top:700px;display:none;flex-direction:column;gap:22px;z-index:4}
+body.quiz #opts{display:flex}
+#opts div{background:#fff;color:#111;border:10px solid #000;border-radius:28px;padding:18px 34px;font-weight:900;font-size:72px;opacity:0;position:relative}
+#opts div b{display:inline-block;width:86px;color:#ff2d55}
+#opts div.pick{border-color:#ffe03a;box-shadow:0 0 0 10px #ffe03a}
+#opts div.right{background:#3ddc84}
+#opts div.wrong{background:#888;text-decoration:line-through;text-decoration-thickness:10px}
+#count{position:absolute;left:0;right:0;top:600px;text-align:center;font-weight:900;font-size:520px;color:#ffe03a;-webkit-text-stroke:24px #000;
+ paint-order:stroke fill;opacity:0;z-index:8}
 #src{position:absolute;left:60px;bottom:40px;font-size:28px;color:rgba(255,255,255,.55)}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 """
@@ -144,7 +177,8 @@ body{width:1080px;height:1920px;overflow:hidden;background:#000;font-family:"App
 JS = r"""(() => {
 const BEATS = %BEATS%, CHARS = %CHARS%, BASE = %BASE%, L = %LEFT%, R = %RIGHT%;
 const COL0 = {k:'#4a5a70', w:'#e8eef5', d:'#0f2233', e:'#5ae0ff', m:'#5ae0ff', s:'#9fb0c3', c:'#ff7a6b', a:'#ffd166', A:'#7a6a3a', x:'#7ec8ff', n:'#2b4a7a', p:'#ff8fb1', g:'#7bd88f', y:'#ffd166', B:'#05070a'};
-const POS = {[L]: 285, [R]: 795}, FOOT = 1580, PX = 28, BW = 448, BH = 476;
+const POS = {[L]: 285, [R]: 795}, FOOT = 1580, PX = 28, BW = 448, BH = 476, MODE = %MODE%, OFF = {};
+document.body.className = MODE;
 const world = document.getElementById('world'), meme = document.getElementById('meme'), stamp = document.getElementById('stamp');
 const sub = document.getElementById('sub'), flash = document.getElementById('flash');
 const bg = document.getElementById('bg').getContext('2d'), fx = document.getElementById('fx').getContext('2d');
@@ -183,10 +217,11 @@ function drawBot(who, t, b, speaking, react) {
   if (act === 'shake' && u < 0.9) { dx += (hash(Math.floor(t * 40), 3) - 0.5) * 40; rot = (hash(Math.floor(t * 40), 5) - 0.5) * 10; }
   if (act === 'lean') rot = (who === L ? 1 : -1) * 8 * ease(u / 0.2);
   if (droop) { sy *= 0.82; sx *= 1.06; dy += 10; }
+  const o = OFF[who] || {}; dx += o.dx || 0; dy += o.dy || 0; rot += o.rot || 0;
   const el = bots[who], h = BH * sy;
   el.style.left = (POS[who] - BW / 2) + 'px'; el.style.top = (FOOT - BH) + 'px';
   el.style.transform = `translate(${dx}px, ${dy}px) rotate(${rot}deg) scale(${sx}, ${sy})`;
-  el.style.filter = speaking || react ? 'none' : 'brightness(.72)';
+  el.style.filter = o.filter || (speaking || react || MODE === 'fight' ? 'none' : 'brightness(.72)');
   el.style.zIndex = speaking ? 3 : 2;
   return {x: POS[who] + dx, top: FOOT - h + dy};
 }
@@ -240,15 +275,55 @@ window.render = (t) => {
   const b = BEATS[k], u = t - b.t0;
   if (k !== shown) {
     meme.innerHTML = `<div>${b.html}</div>`; meme.className = b.long ? 'long' : '';
+    meme.style.color = b.ko ? '#ff2d55' : '';
+    if (b.quiz && b.quiz.opts) document.getElementById('opts').innerHTML = b.quiz.opts.map((x, i) => `<div><b>${'ABC'[i]}</b>${x}</div>`).join('');
     stamp.textContent = b.stamp || '';
     sub.innerHTML = b.say ? `<b style="background:${b.color}">${b.name}</b>${b.sayh}` : '';
     shown = k;
   }
   background(t, b);
   fx.clearRect(0, 0, 1080, 1920);
-  const spk = b.who, other = spk === L ? R : L;
-  const p1 = drawBot(spk, t, b, !b.silent, b.silent ? {act: b.act || 'idle'} : null);
-  const p2 = drawBot(other, t, b, false, b.react || null);
+  // 격투: 때리는 쪽이 돌진, 맞는 쪽이 번쩍·밀려남, K.O.는 쓰러짐
+  for (const w of [L, R]) OFF[w] = {};
+  let spark = null;
+  if (b.hit) {
+    const at = b.hit === 'L' ? L : R, tg = at === L ? R : L, dir = at === L ? 1 : -1;
+    if (u > 0.05 && u < 0.4) OFF[at].dx = dir * 230 * Math.sin(Math.PI * (u - 0.05) / 0.35);
+    if (u > 0.22 && u < 0.8) { OFF[tg].dx = dir * 90 * (1 - (u - 0.22) / 0.58); OFF[tg].rot = dir * 12 * (1 - (u - 0.22) / 0.58);
+      if (Math.floor(u * 20) % 2 === 0) OFF[tg].filter = 'brightness(2.4) saturate(0)'; }
+    if (u > 0.2 && u < 0.5) spark = {x: POS[tg] - dir * 80, y: FOOT - 300, s: ease((u - 0.2) / 0.1)};
+  }
+  if (b.ko) {
+    const lo = b.ko === 'L' ? L : R, dir = lo === L ? -1 : 1, p = ease((u - 0.15) / 0.45);
+    OFF[lo] = {dx: dir * 140 * p, dy: 40 * p, rot: dir * 90 * p, filter: 'grayscale(.7)'};
+  }
+  const onstage = b.who === L || b.who === R, spk = onstage ? b.who : L, other = spk === L ? R : L;
+  const p1 = drawBot(spk, t, b, onstage && !b.silent, onstage && b.silent ? {act: b.act || 'idle'} : (onstage ? null : (b.react && b.react.who === spk ? b.react : {act: 'idle'})));
+  const p2 = drawBot(other, t, b, false, b.react || (onstage ? null : {act: 'idle'}));
+  if (spark) {        // 퍽! 픽셀 별
+    const r = 70 + 90 * spark.s;
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, rr = i % 2 ? r : r * 0.45;
+      fx.fillStyle = i % 2 ? '#ffe03a' : '#fff'; fx.fillRect(Math.round((spark.x + Math.cos(a) * rr) / 14) * 14, Math.round((spark.y + Math.sin(a) * rr) / 14) * 14, 28, 28); }
+    fx.fillStyle = '#ff2d55'; fx.font = '900 110px "Apple SD Gothic Neo"'; fx.strokeStyle = '#000'; fx.lineWidth = 14;
+    fx.strokeText('퍽!', spark.x - 70, spark.y - r - 10); fx.fillText('퍽!', spark.x - 70, spark.y - r - 10);
+  }
+  if (MODE === 'fight') {
+    const hp = b.hp_from.map((h0, i) => h0 + (b.hp[i] - h0) * ease((u - 0.25) / 0.4));
+    document.querySelector('#hud .bar.l i').style.width = hp[0] + '%';
+    document.querySelector('#hud .bar.r i').style.width = hp[1] + '%';
+  }
+  if (MODE === 'quiz') {
+    const q = b.quiz || {}, els = [...document.querySelectorAll('#opts div')];
+    els.forEach((el, i) => {
+      el.style.opacity = q.hide ? 0 : q.opts ? Math.min(1, Math.max(0, (u - 0.1 - i * 0.12) / 0.1)) * (b.quiz_new ? 1 : 0) + (b.quiz_new ? 0 : 1) : 0;
+      el.className = (q.pick === i ? 'pick ' : '') + (q.reveal && u > 0.15 ? (q.reveal.includes(i) ? 'right' : 'wrong') : '');
+      const sc = q.reveal && q.reveal.includes(i) && u > 0.15 ? 1 + 0.08 * (1 - ease((u - 0.15) / 0.25)) : 1;
+      el.style.transform = `scale(${sc})`;
+    });
+  }
+  const cnt = document.getElementById('count');
+  if (b.count && u < b.count) { const s = Math.floor(u), f = u - s; cnt.textContent = b.count - s;
+    cnt.style.opacity = 1; cnt.style.transform = `scale(${1.4 - 0.4 * ease(f / 0.2)})`; } else cnt.style.opacity = 0;
   if (b.react && b.react.sym) drawSym(b.react.sym, p2.x, p2.top, t, b.react.sym === 'anger' ? '#ff2d55' : '#ffe03a');
   if (b.sym) drawSym(b.sym, p1.x, p1.top, t, '#ffffff');
   if (has(b, 'confetti')) confetti(t, b);
@@ -290,6 +365,8 @@ def render(spec_path: str) -> Path:
     beats, t, voice_parts, sfx_parts, mute = [], 0.0, [], [], []
     for i, b in enumerate(spec["beats"]):
         pre = max([PRE.get(s, 0.0) for s in b.get("sfx", [])] + [0.0])
+        if b.get("count"):
+            b = {**b, "hold": max(b.get("hold", 0), b["count"] + 0.15)}
         v = CHARS[b["who"]].get("voice", {})
         speaker = v.get("speaker", "ndain")
         extra = {k: str(v[k]) for k in ("alpha", "pitch") if k in v}
@@ -305,11 +382,21 @@ def render(spec_path: str) -> Path:
         if sig is not None:
             voice_parts.append((v0, sig))
         for s in b.get("sfx", []):
-            sfx_parts.append((t, _sfx(s), s))
+            kind, _, off = s.partition("@")
+            sfx_parts.append((t + float(off or 0), _sfx(kind), kind))
+        for j in range(b.get("count", 0)):
+            sfx_parts.append((t + j, _sfx("tick"), "tick"))
         if b.get("mute_bgm") or "scratch" in b.get("sfx", []) or "gray" in b.get("fx", []):
             mute.append((t, t + dur))
         c = CHARS[b["who"]]["pal"].get("M") or CHARS[b["who"]]["pal"].get("o") or CHARS[b["who"]]["pal"].get("a") or "#5ae0ff"
-        beats.append({**b, "t0": round(t, 3), "t1": round(t + dur, 3), "v0": round(v0, 3), "v1": round(v0 + speech, 3),
+        hp_from = beats[-1]["hp"] if beats else [100, 100]
+        quiz = b.get("quiz") or (beats[-1].get("quiz") if beats else None)
+        quiz_new = bool(b.get("quiz", {}).get("opts"))
+        if quiz and not b.get("quiz") and beats:      # 퀴즈 보기는 다음 마디에도 남겨 둔다(선택·정답 표시만 갱신)
+            quiz = {"opts": quiz.get("opts")}
+        elif b.get("quiz") and not b["quiz"].get("opts") and beats and beats[-1].get("quiz"):
+            quiz = {**beats[-1]["quiz"], **b["quiz"]}
+        beats.append({**b, "hp": b.get("hp", hp_from), "hp_from": hp_from, "quiz": quiz, "quiz_new": quiz_new, "t0": round(t, 3), "t1": round(t + dur, 3), "v0": round(v0, 3), "v1": round(v0 + speech, 3),
                       "silent": not speech, "html": _fmt(b.get("text", "")), "long": len(b.get("text", "")) > 16,
                       "sayh": _fmt(b.get("say", "")), "name": NAMES[b["who"]], "color": c})
         t += dur
@@ -339,10 +426,13 @@ def render(spec_path: str) -> Path:
     # 3) 화면
     base = spec.get("bg", "#1b2140")
     js = (JS.replace("%BEATS%", json.dumps(beats, ensure_ascii=False)).replace("%CHARS%", json.dumps(chars, ensure_ascii=False))
-          .replace("%BASE%", json.dumps(base)).replace("%LEFT%", json.dumps(left)).replace("%RIGHT%", json.dumps(right)))
+          .replace("%BASE%", json.dumps(base)).replace("%MODE%", json.dumps(spec.get("mode", "skit"))).replace("%LEFT%", json.dumps(left)).replace("%RIGHT%", json.dumps(right)))
     page = (f"<html><head><meta charset='utf-8'><style>{CSS}</style></head><body><div id='world'>"
             f"<canvas id='bg' width='1080' height='1920'></canvas><div id='meme'></div><div id='stamp'></div>"
+            f"<div id='opts'></div><div id='count'></div>"
             f"<canvas id='fx' width='1080' height='1920'></canvas><div id='sub'></div><div id='flash'></div></div>"
+            f"<div id='hud'><div class='row'><div class='bar l'><i></i></div><span class='vs'>VS</span><div class='bar r'><i></i></div></div>"
+            f"<div class='nm'><span>{html.escape(spec.get('names', ['', ''])[0])}</span><span>{html.escape(spec.get('names', ['', ''])[1])}</span></div></div>"
             f"<div id='src'>출처는 설명란에</div><script>{js}</script></body></html>")
     from playwright.sync_api import sync_playwright
     silent = work / "video.mp4"
