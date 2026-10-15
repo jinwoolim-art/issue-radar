@@ -966,7 +966,7 @@ def _body(sc: dict) -> str:
                        f'{html.escape(st["value"])}</span></div><div class="statl">{f(st["label"])}</div></div>'
                        for st in sc["stats"]) + (f'<div class="src rv">{f(sc["source"])}</div>' if sc.get("source") else "")
     if t == "info":          # 캡처각 정보 페이지: 제목 + 항목마다 이름과 작은 글씨 정보 여러 줄
-        return (f'<div class="info"><span class="badge2 rv">📸 캡처해 두세요</span><div class="tt rv">{f(sc["title"])}</div>'
+        return (f'<div class="info"><span class="badge2 rv">캡처해 두세요</span><div class="tt rv">{f(sc["title"])}</div>'
                 + "".join(f'<div class="it rv"><div class="nm">{f(it["name"])}</div>' + "".join(f'<div class="ln">{f(x)}</div>' for x in it.get("lines", [])) + "</div>"
                           for it in sc["items"]) + (f'<div class="ft rv">{f(sc["foot"])}</div>' if sc.get("foot") else "") + "</div>")
     if t == "quote":
@@ -994,7 +994,7 @@ def _page(sc: dict, i: int, n: int, speech: float, offset: float = 0.0, chirp: f
             f'<div class="top"><span class="kicker">{_fmt(keyword) if intro else ""}</span><span class="dots">{dots}</span></div>'
             f'<div class="stage">{_body(sc)}</div><canvas id="fx" width="1080" height="1920"></canvas><div class="cap">{_caption(sc["narration"])}</div>'
             f'<div id="bang">!</div><div id="news">{html.escape(intro_text)}</div><canvas id="bot" width="16" height="17"></canvas><canvas id="topfx" width="1080" height="1920"></canvas>'
-            f'<div class="tag">출처는 설명란에</div><script>{js}</script></body></html>')
+            f'<script>{js}</script></body></html>')
 
 
 def render(spec_path: str) -> Path:

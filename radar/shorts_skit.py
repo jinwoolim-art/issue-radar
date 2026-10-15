@@ -433,7 +433,7 @@ def render(spec_path: str) -> Path:
             f"<canvas id='fx' width='1080' height='1920'></canvas><div id='sub'></div><div id='flash'></div></div>"
             f"<div id='hud'><div class='row'><div class='bar l'><i></i></div><span class='vs'>VS</span><div class='bar r'><i></i></div></div>"
             f"<div class='nm'><span>{html.escape(spec.get('names', ['', ''])[0])}</span><span>{html.escape(spec.get('names', ['', ''])[1])}</span></div></div>"
-            f"<div id='src'>출처는 설명란에</div><script>{js}</script></body></html>")
+            f"<script>{js}</script></body></html>")
     from playwright.sync_api import sync_playwright
     silent = work / "video.mp4"
     with sync_playwright() as p:
