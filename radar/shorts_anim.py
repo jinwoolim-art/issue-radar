@@ -26,7 +26,7 @@ import numpy as np
 from .shorts import OUT, ROOT, W, H, _run
 
 FPS = 30
-PAD = 0.35   # 장면 끝 여백(초)
+PAD = 0.06   # 장면 끝 여백(초) — 말 끝나면 바로 다음 컷
 # 채널 오프닝 종류와 길이(초). 행동 → 뚝 멈춤(0.22초) → 자리로 슝(0.35) → 콩(0.15) → 브리핑
 INTROS = {"bignews": 1.4, "dance": round(4 * 60 / 128 + 0.22 + 0.5, 3), "fly": 2.22, "rocket": 2.22,
           # 내용과 엮은 오프닝: 패션쇼·광고팝업·사이렌·글자폭탄·쇼핑카트·슬롯머신·돋보기·영수증
@@ -34,6 +34,7 @@ INTROS = {"bignews": 1.4, "dance": round(4 * 60 / 128 + 0.22 + 0.5, 3), "fly": 2
           # 장르 테스트용: 놀이문화 불꽃놀이 · 생활꿀팁 전구 · 전자제품 언박싱
           "fireworks": 2.32, "lightbulb": 2.32, "unbox": 2.32}
 SR = 44100
+INTRO_SPEED = 2.0   # 오프닝을 몇 배속으로 (2 = 절반 길이)
 VOICE = {"tts": "clova", "speaker": "ndain", "speed": "-2"}   # 숏폼은 조금 빠르게   # 장면표에서 "voice2": {...} 로 바꿀 수 있음
 TTS_CACHE = ROOT / "data" / "tts_cache"    # 같은 문장·화자는 다시 돈 내고 만들지 않는다
 
@@ -56,8 +57,8 @@ def _clova(text: str, speaker: str, speed: str, out: Path, extra: dict | None = 
     return True
 
 
-FX_GAP = 0.8                          # 오프닝·장면 시작 소리와 효과 사이 최소 틈(초)
-FX_TAIL = {"good": 1.6, "bad": 2.6}   # 효과가 끝까지 보이려면 필요한 시간(초) — 모자라면 장면을 늘린다
+FX_GAP = 0.4                          # 오프닝·장면 시작 소리와 효과 사이 최소 틈(초)
+FX_TAIL = {"good": 0.7, "bad": 1.3}   # 효과가 보일 최소 시간(초) — 모자랄 때만 조금 늘린다 (빈 시간 최소화)
 
 
 def _fx_time(narration: str, target: str | None, offset: float, speech: float) -> float:
@@ -232,8 +233,8 @@ body{width:1080px;height:1920px;background:radial-gradient(1200px 900px at 80% 1
  font-family:"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden;position:relative;word-break:keep-all}
 .top{position:absolute;top:120px;left:80px;right:160px;display:flex;align-items:center;gap:18px;z-index:5}
 .kicker:empty{display:none}
-.top .kicker{position:absolute;left:0;top:-10px}
-.kicker{color:var(--hot);font-weight:900;font-size:84px;letter-spacing:-2px;line-height:1.1;white-space:nowrap}   /* 오프닝 대표 키워드: 본 제목과 같은 노랑, 버튼 없이 */
+.top .kicker{position:absolute;left:0;top:96px}
+.kicker{color:var(--hot);font-weight:900;font-size:116px;letter-spacing:-2px;line-height:1.1;white-space:nowrap}   /* 오프닝 대표 키워드: 본 제목과 같은 노랑, 버튼 없이 */
 .dots{margin-left:auto;display:flex;gap:10px}.dots i{width:16px;height:16px;border-radius:50%;background:#33404f}.dots i.on{background:var(--fg)}
 .stage{position:absolute;top:250px;left:80px;right:160px;height:770px;display:flex;flex-direction:column;justify-content:center;gap:30px}
 .cap{position:absolute;top:1180px;left:70px;right:150px;background:rgba(0,0,0,.55);border-radius:28px;padding:30px 36px;
@@ -264,6 +265,17 @@ mark.hl{color:inherit;background:linear-gradient(transparent 58%,rgba(255,209,10
 .statl{font-size:56px;font-weight:800;line-height:1.3}.src{font-size:36px;color:var(--muted)}
 .quote{border-left:14px solid var(--accent);padding:10px 0 10px 40px;font-size:60px;font-weight:800;line-height:1.35}
 .qsrc{font-size:38px;color:var(--muted)}
+.info{display:flex;flex-direction:column;gap:calc(var(--k,1)*22px)}
+.info .badge2{align-self:flex-start;background:var(--hot);color:#1a1300;font-weight:900;font-size:30px;padding:6px 16px;border-radius:12px}
+.info .tt{font-size:calc(var(--k,1)*66px);font-weight:900;line-height:1.15;letter-spacing:-1px}
+.info .it{border-left:9px solid var(--hot);padding:2px 0 2px 24px}
+.info .nm{font-size:calc(var(--k,1)*50px);font-weight:900;line-height:1.22}
+.info .ln{font-size:calc(var(--k,1)*35px);color:#d3dbe4;line-height:1.36;font-weight:600}
+.info .ft{font-size:28px;color:var(--muted)}
+/* 정보 페이지는 화면을 넓게: 무대를 위아래로 키우고 자막·로봇은 아래로 */
+body.t-info .stage{top:200px;height:1060px;right:60px;justify-content:flex-start}
+body.t-info .cap{top:1330px;right:250px}
+body.t-info #bot{top:1340px;right:70px}
 #bot{position:absolute;right:170px;top:1036px;width:144px;height:153px;image-rendering:pixelated}
 #fx,#topfx{position:absolute;left:0;top:0;width:1080px;height:1920px;image-rendering:pixelated}
 #news{display:none;position:absolute;left:540px;top:300px;background:var(--hot);color:#1a1300;font:900 120px/1 "Apple SD Gothic Neo",sans-serif;
@@ -322,7 +334,7 @@ CHARS = {
 }
 
 JS = r"""(() => {   // 같은 페이지에 장면을 다시 넣어도 변수가 겹치지 않게 감싼다
-const CH = %CHAR%, BOT = CH.grid, TYPE = %TYPE%, MOOD = %MOOD%, SPEECH = %SPEECH%, OFFSET = %OFFSET%, CHIRP = %CHIRP%, INTRO = %INTRO%, FXAT = %FXAT%, IK = %IKIND%, ACC = %ACC%;
+const CH = %CHAR%, BOT = CH.grid, TYPE = %TYPE%, MOOD = %MOOD%, SPEECH = %SPEECH%, OFFSET = %OFFSET%, CHIRP = %CHIRP%, INTRO = %INTRO%, IE = %IE%, ISPD = IE ? INTRO / IE : 1, FXAT = %FXAT%, IK = %IKIND%, ACC = %ACC%;
 const COL = {k:'#4a5a70', w:'#e8eef5', d:'#0f2233', e:'#5ae0ff', m:'#5ae0ff', s:'#9fb0c3', c:'#ff7a6b', a:'#ffd166', A:'#7a6a3a', x:'#7ec8ff', n:'#2b4a7a', p:'#ff8fb1', g:'#7bd88f', y:'#ffd166', B:'#05070a'};
 Object.assign(COL, CH.pal);   // 캐릭터 색
 const FACE = new Set(['d', 'e', 'm', '.']);   // 표정은 얼굴 화면과 빈칸에만 그린다 → 몸 모양이 다른 친구 로봇에도 같은 표정 코드가 통함
@@ -330,14 +342,17 @@ const armX = x => x <= 7 ? x + CH.arm_shift[0] : x + CH.arm_shift[1];
 const cv = document.getElementById('bot'), g = cv.getContext('2d');
 const rv = [...document.querySelectorAll('.stage .rv')];
 const n = rv.length, gap = n ? Math.min(0.45, (SPEECH * 0.5) / n) : 0;
-rv.forEach((el, i) => el.dataset.at = (INTRO ? INTRO - 0.2 : 0.12) + i * gap);   // 오프닝 글자가 흩어지고 로봇이 착지하는 순간 본 제목 등장
+rv.forEach((el, i) => el.dataset.at = (IE ? IE - 0.1 : 0.12) + i * gap);   // 오프닝 글자가 흩어지고 로봇이 착지하는 순간 본 제목 등장
 const words = [...document.querySelectorAll('.cap span')];
 const total = words.reduce((a, w) => a + w.textContent.length, 0);
 let acc = 0; words.forEach(w => { w.dataset.at = OFFSET + (acc / total) * SPEECH; acc += w.textContent.length; });
 document.querySelectorAll('.cnt').forEach(el => el.dataset.to = el.textContent);
 { const kk = document.querySelector('.kicker');            // 키워드는 한 줄로 — 길면 들어갈 만큼 글자를 줄임
-  if (kk && kk.textContent) { let fs = 84; while (kk.scrollWidth > 900 && fs > 44) { fs -= 2; kk.style.fontSize = fs + 'px'; } } }
+  if (kk && kk.textContent) { let fs = 116; while (kk.scrollWidth > 900 && fs > 50) { fs -= 2; kk.style.fontSize = fs + 'px'; } } }
 const ease = x => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
+{ const st = document.querySelector('.stage'), info = st.querySelector('.info');
+  if (info) { for (let k = 1.4; k >= 0.6; k -= 0.04) { info.style.setProperty('--k', k.toFixed(2)); if (st.scrollHeight <= st.clientHeight) break; } }   // 정보 페이지: 화면을 꽉 채우는 가장 큰 글씨
+  else if (st.scrollHeight > st.clientHeight + 2) st.style.zoom = (st.clientHeight / st.scrollHeight).toFixed(3); }
 
 function countText(src, p) {        // "174,000원" → p(0~1)만큼 올라간 숫자, 형식(쉼표·소수점)은 유지
   const m = src.match(/\d[\d,]*(\.\d+)?/); if (!m) return src;
@@ -399,7 +414,7 @@ function drawBot(t) {
 // ── 효과 층: 색종이(좋은 소식) / 비 + 날아가는 우산(나쁜 소식) ──
 const P = 9, BX = 1080 - 170 - 144, BY = 1036;        // 픽셀 크기, 로봇 캔버스 왼쪽 위
 const HAND = [BX + 14.5 * P, BY + 10.5 * P];
-const FX_T0 = FXAT - INTRO, RAIN0 = FX_T0 - 0.25, GUST = FX_T0 + 1.4;   // 효과는 핵심 단어를 말하는 순간(FXAT)에 맞춘다
+const FX_T0 = FXAT - IE, RAIN0 = FX_T0 - 0.25, GUST = FX_T0 + 0.8;   // 효과는 핵심 단어를 말하는 순간(FXAT)에 맞춘다
 let botDx = 0, botDy = 0;
 const fx = document.getElementById('fx'), f = fx.getContext('2d');
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed);
@@ -902,15 +917,15 @@ window.render = (t) => {
     el.querySelectorAll('.cnt').forEach(c => c.textContent = countText(c.dataset.to, ease((t - el.dataset.at) / 0.9)));
   });
   words.forEach(w => w.classList.toggle('on', t >= w.dataset.at));
-  const opening = INTRO && t < INTRO - 0.2;
+  const opening = IE && t < IE - 0.1;
   const kk = document.querySelector('.kicker'); if (kk) kk.style.visibility = opening ? 'visible' : 'hidden';
   document.querySelector('.dots').style.visibility = opening ? 'hidden' : 'visible';   // 오프닝엔 키워드만
-  if (INTRO && t < INTRO) { drawIntro(t); return; }
+  if (IE && t < IE) { drawIntro(t * ISPD); return; }
   document.getElementById('news').style.opacity = 0;
   tg.clearRect(0, 0, 1080, 1920);
-  drawBot(t - INTRO);
+  drawBot(t - IE);
   drawAcc({x: HOME[0] + botDx * 9, y: HOME[1] + botDy * 9, sx: 1, sy: 1, rot: 0});
-  drawFx(t - INTRO);
+  drawFx(t - IE);
 };
 })();
 """
@@ -950,6 +965,10 @@ def _body(sc: dict) -> str:
         return "".join(f'<div class="rv"><div class="stat{" mid" if len(st["value"]) > 6 else ""}"><span class="cnt">'
                        f'{html.escape(st["value"])}</span></div><div class="statl">{f(st["label"])}</div></div>'
                        for st in sc["stats"]) + (f'<div class="src rv">{f(sc["source"])}</div>' if sc.get("source") else "")
+    if t == "info":          # 캡처각 정보 페이지: 제목 + 항목마다 이름과 작은 글씨 정보 여러 줄
+        return (f'<div class="info"><span class="badge2 rv">📸 캡처해 두세요</span><div class="tt rv">{f(sc["title"])}</div>'
+                + "".join(f'<div class="it rv"><div class="nm">{f(it["name"])}</div>' + "".join(f'<div class="ln">{f(x)}</div>' for x in it.get("lines", [])) + "</div>"
+                          for it in sc["items"]) + (f'<div class="ft rv">{f(sc["foot"])}</div>' if sc.get("foot") else "") + "</div>")
     if t == "quote":
         return f'<div class="quote rv">“{f(sc["quote"])}”</div><div class="qsrc rv">— {f(sc["by"])}</div>'
     raise ValueError(f"모르는 장면 종류: {t}")
@@ -970,8 +989,8 @@ def _page(sc: dict, i: int, n: int, speech: float, offset: float = 0.0, chirp: f
           intro: float = 0.0, intro_text: str = "BIG NEWS!", fx_at: float = 0.0, keyword: str = "", ikind: str = "", acc: str = "", char: str = "ai") -> str:
     dots = "".join(f'<i class="{"on" if k == i else ""}"></i>' for k in range(n))
     js = (JS.replace("%CHAR%", json.dumps(CHARS.get(char, CHARS["ai"]))).replace("%TYPE%", json.dumps(sc["type"])).replace("%MOOD%", json.dumps(sc.get("mood", ""))).replace("%SPEECH%", f"{speech:.3f}")
-          .replace("%OFFSET%", f"{offset:.3f}").replace("%CHIRP%", f"{chirp:.3f}").replace("%INTRO%", f"{intro:.3f}").replace("%FXAT%", f"{fx_at:.3f}").replace("%IKIND%", json.dumps(ikind)).replace("%ACC%", json.dumps(acc)))
-    return (f"<html><head><meta charset='utf-8'><style>{CSS}</style></head><body>"
+          .replace("%OFFSET%", f"{offset:.3f}").replace("%CHIRP%", f"{chirp:.3f}").replace("%INTRO%", f"{intro:.3f}").replace("%IE%", f"{intro / INTRO_SPEED:.3f}").replace("%FXAT%", f"{fx_at:.3f}").replace("%IKIND%", json.dumps(ikind)).replace("%ACC%", json.dumps(acc)))
+    return (f"<html><head><meta charset='utf-8'><style>{CSS}</style></head><body class='t-{sc['type']}'>"
             f'<div class="top"><span class="kicker">{_fmt(keyword) if intro else ""}</span><span class="dots">{dots}</span></div>'
             f'<div class="stage">{_body(sc)}</div><canvas id="fx" width="1080" height="1920"></canvas><div class="cap">{_caption(sc["narration"])}</div>'
             f'<div id="bang">!</div><div id="news">{html.escape(intro_text)}</div><canvas id="bot" width="16" height="17"></canvas><canvas id="topfx" width="1080" height="1920"></canvas>'
@@ -996,21 +1015,28 @@ def render(spec_path: str) -> Path:
         if not (voice["tts"] == "clova" and _clova(text, voice["speaker"], str(voice["speed"]), raw, extra)):
             raw = work / f"s{i}.voice.aiff"
             _run(["say", "-v", spec.get("voice", "Yuna"), "-r", str(spec.get("rate", 200)), "-o", str(raw), text])
+        trim = work / f"s{i}.voice.wav"      # 목소리 앞뒤 무음 잘라내기 → 말 끝나면 바로 다음 컷
+        _run(["ffmpeg", "-y", "-i", str(raw), "-af", "silenceremove=start_periods=1:start_threshold=-50dB,areverse,"
+              "silenceremove=start_periods=1:start_threshold=-50dB,areverse", str(trim)])
+        raw = trim
         speech = float(_run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(raw)]))
         ik = _intro_kind(spec, Path(spec_path).stem) if i == 0 else None     # 첫 장면엔 채널 오프닝
         intro = INTROS[ik] if ik else 0.0
-        if ik:
-            chirp = _intro_sfx(ik, intro, work / f"s{i}.chirp.wav")
+        ie = intro / INTRO_SPEED              # 화면에 실제로 보이는 오프닝 길이
+        if ik:                                # 오프닝 소리도 같은 배속으로 (음높이는 그대로)
+            _intro_sfx(ik, intro, work / f"s{i}.chirp.full.wav")
+            _run(["ffmpeg", "-y", "-i", str(work / f"s{i}.chirp.full.wav"), "-af", f"atempo={INTRO_SPEED}", str(work / f"s{i}.chirp.wav")])
+            chirp = ie
         else:
             chirp = _chirp({"hook": "bibik", "outro": "down"}.get(sc["type"], "biri"), i, work / f"s{i}.chirp.wav")
-        offset = round(max(chirp - 0.04, intro + 0.05), 3)
+        offset = round(ie + 0.03 if ik else min(chirp, 0.18), 3)   # 로봇 소리 끝자락에 말이 겹쳐 들어감
         dur = offset + speech + PAD
         ins = ["-i", str(raw), "-i", str(work / f"s{i}.chirp.wav")]
         mix = (f"[0:a]aresample={SR},aformat=channel_layouts=stereo,adelay={int(offset * 1000)}:all=1[v];"
                f"[1:a]aformat=channel_layouts=stereo[c];")
         fx_at, mood = 0.0, sc.get("mood")
         if mood in FX_TAIL:      # 좋은/나쁜 소식 효과: 핵심 단어 순간에, 앞 효과와 틈을 두고
-            fx_at = max(_fx_time(sc["narration"], sc.get("fx_at"), offset, speech), (intro or chirp) + FX_GAP)
+            fx_at = max(_fx_time(sc["narration"], sc.get("fx_at"), offset, speech), (ie or chirp) + FX_GAP)
             dur = max(dur, fx_at + FX_TAIL[mood])
             _chirp({"good": "yay", "bad": "sad"}[mood], i, work / f"s{i}.mood.wav")
             ins += ["-i", str(work / f"s{i}.mood.wav")]
