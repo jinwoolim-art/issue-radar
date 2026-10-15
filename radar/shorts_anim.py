@@ -237,9 +237,9 @@ body{width:1080px;height:1920px;background:radial-gradient(1200px 900px at 80% 1
 .kicker{color:var(--hot);font-weight:900;font-size:116px;letter-spacing:-2px;line-height:1.1;white-space:nowrap}   /* 오프닝 대표 키워드: 본 제목과 같은 노랑, 버튼 없이 */
 .dots{margin-left:auto;display:flex;gap:10px}.dots i{width:16px;height:16px;border-radius:50%;background:#33404f}.dots i.on{background:var(--fg)}
 .stage{position:absolute;top:250px;left:80px;right:160px;height:770px;display:flex;flex-direction:column;justify-content:center;gap:30px}
-.cap{position:absolute;top:1180px;left:70px;right:150px;background:rgba(0,0,0,.55);border-radius:28px;padding:30px 36px;
- font-size:50px;line-height:1.38;font-weight:700;text-wrap:balance}
-.cap span{opacity:.35}.cap span.on{opacity:1}.cap mark{background:none;color:var(--hot)}
+.cap{position:absolute;top:1200px;left:80px;right:230px;padding:0;color:var(--muted);
+ font-size:33px;line-height:1.45;font-weight:600;text-wrap:balance}   /* 자막은 보조: 작고 연하게 (주인공은 화면 글자) */
+.cap span{opacity:.45}.cap span.on{opacity:1}.cap mark{background:none;color:#c9b27a}
 .tag{position:absolute;bottom:90px;left:80px;font-size:28px;color:var(--muted)}
 .rv{opacity:0}
 mark.hl{color:inherit;background:linear-gradient(transparent 58%,rgba(255,209,102,.55) 58%) no-repeat;background-size:0% 100%;padding:0 4px;border-radius:4px}
