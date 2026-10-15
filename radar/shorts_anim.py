@@ -290,6 +290,13 @@ mark.hl{color:inherit;background:linear-gradient(transparent 58%,rgba(255,209,10
 body.t-info .stage{top:200px;height:1060px;right:60px;justify-content:flex-start}
 body.t-info .cap{top:1330px;right:250px}
 body.t-info #bot{top:1340px;right:70px}
+/* 마지막 메모지: 영상 내용 전체를 한 장에 — 종이색 바탕, 검은 글씨 */
+body.t-memo .stage{top:150px;height:1330px;left:50px;right:50px;justify-content:flex-start}
+body.t-memo #bot{top:1560px;right:70px}
+.memo{background:#fbf6e9;color:#1f1b14;border-radius:26px;padding:46px 42px 40px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.memo .tt{color:#1f1b14;border-bottom:4px dashed #d9cfb5;padding-bottom:14px}
+.memo .nm{color:#1f1b14}.memo .ln{color:#5d5545;font-weight:600}
+.memo .it{border-left-color:#f0b400}.memo .ft{color:#7a7060}
 #bot{position:absolute;right:170px;top:1036px;width:144px;height:153px;image-rendering:pixelated}
 #fx,#topfx{position:absolute;left:0;top:0;width:1080px;height:1920px;image-rendering:pixelated}
 #news{display:none;position:absolute;left:540px;top:300px;background:var(--hot);color:#1a1300;font:900 120px/1 "Apple SD Gothic Neo",sans-serif;
@@ -365,7 +372,7 @@ document.querySelectorAll('.cnt').forEach(el => el.dataset.to = el.textContent);
   if (kk && kk.textContent) { let fs = 116; while (kk.scrollWidth > 900 && fs > 50) { fs -= 2; kk.style.fontSize = fs + 'px'; } } }
 const ease = x => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
 { const st = document.querySelector('.stage'), info = st.querySelector('.info');
-  if (info) { for (let k = 1.4; k >= 0.6; k -= 0.04) { info.style.setProperty('--k', k.toFixed(2)); if (st.scrollHeight <= st.clientHeight) break; } }   // 정보 페이지: 화면을 꽉 채우는 가장 큰 글씨
+  if (info) { for (let k = 1.6; k >= 0.6; k -= 0.04) { info.style.setProperty('--k', k.toFixed(2)); if (st.scrollHeight <= st.clientHeight) break; } }   // 정보 페이지: 화면을 꽉 채우는 가장 큰 글씨
   else if (st.scrollHeight > st.clientHeight + 2) st.style.zoom = (st.clientHeight / st.scrollHeight).toFixed(3); }
 
 function countText(src, p) {        // "174,000원" → p(0~1)만큼 올라간 숫자, 형식(쉼표·소수점)은 유지
@@ -980,8 +987,8 @@ def _body(sc: dict) -> str:
         return "".join(f'<div class="rv"><div class="stat{" mid" if len(st["value"]) > 6 else ""}"><span class="cnt">'
                        f'{html.escape(st["value"])}</span></div><div class="statl">{f(st["label"])}</div></div>'
                        for st in sc["stats"]) + (f'<div class="src rv">{f(sc["source"])}</div>' if sc.get("source") else "")
-    if t == "info":          # 캡처각 정보 페이지: 제목 + 항목마다 이름과 작은 글씨 정보 여러 줄
-        return (f'<div class="info"><div class="tt rv">{f(sc["title"])}</div>'
+    if t in ("info", "memo"):   # 캡처각 정보 페이지(info) / 마지막 메모지 한 장 정리(memo, 종이색)
+        return (f'<div class="info{" memo" if t == "memo" else ""}"><div class="tt rv">{f(sc["title"])}</div>'
                 + "".join(f'<div class="it rv"><div class="nm">{f(it["name"])}</div>' + "".join(f'<div class="ln">{f(x)}</div>' for x in it.get("lines", [])) + "</div>"
                           for it in sc["items"]) + (f'<div class="ft rv">{f(sc["foot"])}</div>' if sc.get("foot") else "") + "</div>")
     if t == "quote":
