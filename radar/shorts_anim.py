@@ -297,6 +297,8 @@ body.t-memo #bot{top:1560px;right:70px}
 .memo .tt{color:#1f1b14;border-bottom:4px dashed #d9cfb5;padding-bottom:14px}
 .memo .nm{color:#1f1b14}.memo .ln{color:#5d5545;font-weight:600;font-size:calc(var(--k,1)*25px)}
 .memo .it{border-left-color:#f0b400}.memo .ft{color:#7a7060}
+.memo .brand{display:flex;align-items:center;gap:18px;margin-top:6px;background:#1f1b14;color:#fbf6e9;border-radius:18px;padding:16px 24px;font-size:32px}
+.memo .brand b{font-weight:900;color:#ffd166}.memo .brand span{color:#cfc6b2;font-size:26px}
 #bot{position:absolute;right:170px;top:1036px;width:144px;height:153px;image-rendering:pixelated}
 #fx,#topfx{position:absolute;left:0;top:0;width:1080px;height:1920px;image-rendering:pixelated}
 #news{display:none;position:absolute;left:540px;top:300px;background:var(--hot);color:#1a1300;font:900 120px/1 "Apple SD Gothic Neo",sans-serif;
@@ -990,7 +992,9 @@ def _body(sc: dict) -> str:
     if t in ("info", "memo"):   # 캡처각 정보 페이지(info) / 마지막 메모지 한 장 정리(memo, 종이색)
         return (f'<div class="info{" memo" if t == "memo" else ""}"><div class="tt rv">{f(sc["title"])}</div>'
                 + "".join(f'<div class="it rv"><div class="nm">{f(it["name"])}</div>' + "".join(f'<div class="ln">{f(x)}</div>' for x in it.get("lines", [])) + "</div>"
-                          for it in sc["items"]) + (f'<div class="ft rv">{f(sc["foot"])}</div>' if sc.get("foot") else "") + "</div>")
+                          for it in sc["items"]) + (f'<div class="ft rv">{f(sc["foot"])}</div>' if sc.get("foot") else "")
+                + (f'<div class="brand rv"><b>{html.escape(sc["brand"][0])}</b><span>유튜브 · 틱톡</span><b>{html.escape(sc["brand"][1])}</b></div>' if t == "memo" and sc.get("brand") else "")
+                + "</div>")
     if t == "quote":
         return f'<div class="quote rv">“{f(sc["quote"])}”</div><div class="qsrc rv">— {f(sc["by"])}</div>'
     raise ValueError(f"모르는 장면 종류: {t}")
@@ -1031,6 +1035,10 @@ def render(spec_path: str) -> Path:
     voice = {**VOICE, **CHARS.get(spec.get("char", "ai"), CHARS["ai"]).get("voice", {}), **spec.get("voice2", {})}
     extra = {k: str(voice[k]) for k in ("alpha", "pitch") if k in voice}
     durs = []
+    brand = ("삐빅 AI", "@bbibik_ai") if spec.get("char", "ai") == "ai" else ("삐빅 크루", "@bbibik_crew")
+    for sc in scenes:
+        if sc["type"] == "memo":
+            sc.setdefault("brand", list(brand))
     for i, sc in enumerate(scenes):
         text = re.sub(r":[a-z_]+:", "", sc.get("narration", "")).replace("**", "").strip()
         raw = work / f"s{i}.voice.mp3"
