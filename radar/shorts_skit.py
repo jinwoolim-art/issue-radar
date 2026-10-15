@@ -148,8 +148,9 @@ body{width:1080px;height:1920px;overflow:hidden;background:#000;font-family:"App
 #meme.long{font-size:118px}
 #stamp{position:absolute;right:60px;top:190px;padding:14px 34px;border:12px solid #ff2d55;border-radius:22px;color:#ff2d55;
  font-weight:900;font-size:110px;letter-spacing:-3px;opacity:0;background:rgba(255,255,255,.92)}
-#sub{position:absolute;left:70px;right:70px;top:1630px;padding:0;font-size:20px;font-weight:600;line-height:1.5;color:rgba(255,255,255,.62)}   /* 자막은 보조: 작고 연하게 */
-#sub b{display:inline-block;font-size:17px;font-weight:900;padding:1px 8px;border-radius:10px;margin-right:12px;vertical-align:3px;color:#111}
+#sub{position:absolute;left:60px;right:60px;top:1610px;min-height:150px;background:rgba(0,0,0,.72);border-radius:30px;padding:26px 34px;
+ font-size:50px;font-weight:700;line-height:1.35;color:#fff}
+#sub b{display:inline-block;font-size:36px;font-weight:900;padding:4px 16px;border-radius:12px;margin-right:16px;vertical-align:4px;color:#111}
 #sub:empty{display:none}
 body.quiz #stamp{top:610px;right:50px}body.quiz #meme{top:150px;height:520px;font-size:124px}body.quiz #meme.long{font-size:100px}
 #hud{position:absolute;left:40px;right:40px;top:70px;display:none;z-index:7}

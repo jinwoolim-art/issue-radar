@@ -237,9 +237,9 @@ body{width:1080px;height:1920px;background:radial-gradient(1200px 900px at 80% 1
 .kicker{color:var(--hot);font-weight:900;font-size:116px;letter-spacing:-2px;line-height:1.1;white-space:nowrap}   /* 오프닝 대표 키워드: 본 제목과 같은 노랑, 버튼 없이 */
 .dots{margin-left:auto;display:flex;gap:10px}.dots i{width:16px;height:16px;border-radius:50%;background:#33404f}.dots i.on{background:var(--fg)}
 .stage{position:absolute;top:250px;left:80px;right:160px;height:770px;display:flex;flex-direction:column;justify-content:center;gap:30px}
-.cap{position:absolute;top:1200px;left:80px;right:230px;padding:0;color:var(--muted);
- font-size:20px;line-height:1.5;font-weight:600;text-wrap:balance}   /* 자막은 보조: 작고 연하게 (주인공은 화면 글자) */
-.cap span{opacity:.45}.cap span.on{opacity:1}.cap mark{background:none;color:#c9b27a}
+.cap{position:absolute;top:1180px;left:70px;right:150px;background:rgba(0,0,0,.55);border-radius:28px;padding:30px 36px;
+ font-size:50px;line-height:1.38;font-weight:700;text-wrap:balance}
+.cap span{opacity:.35}.cap span.on{opacity:1}.cap mark{background:none;color:var(--hot)}
 .tag{position:absolute;bottom:90px;left:80px;font-size:28px;color:var(--muted)}
 .rv{opacity:0}
 mark.hl{color:inherit;background:linear-gradient(transparent 58%,rgba(255,209,102,.55) 58%) no-repeat;background-size:0% 100%;padding:0 4px;border-radius:4px}
@@ -270,7 +270,7 @@ mark.hl{color:inherit;background:linear-gradient(transparent 58%,rgba(255,209,10
 .info .tt{font-size:calc(var(--k,1)*66px);font-weight:900;line-height:1.15;letter-spacing:-1px}
 .info .it{border-left:9px solid var(--hot);padding:2px 0 2px 24px}
 .info .nm{font-size:calc(var(--k,1)*50px);font-weight:900;line-height:1.22}
-.info .ln{font-size:calc(var(--k,1)*35px);color:#d3dbe4;line-height:1.36;font-weight:600}
+.info .ln{font-size:28px;color:var(--muted);line-height:1.4;font-weight:500}   /* 설명 줄은 보조 — 안내문(.ft)과 같은 크기·색 */
 .info .ft{font-size:28px;color:var(--muted)}
 /* 정보 페이지는 화면을 넓게: 무대를 위아래로 키우고 자막·로봇은 아래로 */
 body.t-info .stage{top:200px;height:1060px;right:60px;justify-content:flex-start}
