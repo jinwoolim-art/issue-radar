@@ -64,4 +64,6 @@ corners:
                생성형 검색, ai 검색, 검색 최적화, ai 추천, 챗gpt 추천, 내 가게, 소상공인, 자영업, 스마트플레이스, ai 브리핑, 상품정보]
   # ③ AI 회사가 자기를 알리는 광고·캠페인 (홍보 영상, TV 광고)
   AI 기업 홍보: [brand campaign, commercial, super bowl, 광고 영상, 캠페인, tv 광고, 브랜드 광고, 모델 기용, 광고 모델]
-  업체 소개: [launch, startup, raises, funding, introducing, 출시, 투자, 유치, 스타트업, 공개, 선보]
+  오픈소스·새 도구: [open source, open-source, opensource, github, show hn, show gn, self-hosted, self hosted, mcp server, cli tool,
+              browser extension, vscode extension, 오픈소스, 깃허브, 무료 도구, 확장 프로그램, 플러그인]
+  업체 소개: [startup, raises, funding, acquires, acquisition, 투자, 유치, 스타트업, 인수, 시리즈 a, 시리즈 b]

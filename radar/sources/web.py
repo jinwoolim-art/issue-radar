@@ -1,4 +1,4 @@
-"""키 없이 되는 A등급 수집기: RSS, Hacker News, Anthropic 뉴스, GitHub 트렌딩."""
+"""키 없이 되는 A등급 수집기: RSS, Hacker News, Anthropic 뉴스, GitHub 트렌딩, Hugging Face 인기 데모."""
 import re
 import time
 from calendar import timegm
@@ -53,8 +53,8 @@ def gnews(src) -> list[Item]:
 
 def hackernews(src) -> list[Item]:
     # Algolia HN API: 최근 24시간, 일정 포인트 이상 글을 포인트·댓글수와 함께 한 번에 받는다
-    since = int(time.time()) - 24 * 3600
-    url = ("https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=100"
+    since = int(time.time()) - src.get("hours", 24) * 3600
+    url = (f"https://hn.algolia.com/api/v1/search?tags={src.get('tags', 'story')}&hitsPerPage=100"
            f"&numericFilters=created_at_i>{since},points>{src.get('min_points', 40)}")
     items = []
     for h in http.get(url).json()["hits"]:
@@ -104,5 +104,28 @@ def github_trending(src) -> list[Item]:
             summary=desc.get_text(" ", strip=True) if desc else "",
             metric=int(today.group(1).replace(",", "")) if today else 0,
             metric_label="stars today",
+        ))
+    return items
+
+
+def hf_spaces(src) -> list[Item]:
+    """Hugging Face 인기 데모(Spaces) — 설치 없이 브라우저에서 바로 써 볼 수 있는 AI 도구.
+    인기 목록에 성인·검열우회 모델이 섞이므로 block_words 로 거른다."""
+    url = f"https://huggingface.co/api/spaces?sort=trendingScore&limit={src.get('limit', 40)}"
+    block = [w.lower() for w in src.get("block_words", [])]
+    items = []
+    for sp in http.get(url).json():
+        sid = sp["id"]
+        if any(w in sid.lower() for w in block) or any(w in t.lower() for t in sp.get("tags", []) for w in block):
+            continue
+        items.append(Item(
+            source=src["id"],
+            title=sid,
+            url=f"https://huggingface.co/spaces/{sid}",
+            published_at=now_utc() - timedelta(hours=12),
+            summary=" ".join(t for t in sp.get("tags", []) if not t.startswith("region:")),
+            metric=sp.get("trendingScore") or 0,
+            metric_label="trending",
+            extra={"likes": sp.get("likes", 0)},
         ))
     return items

@@ -295,7 +295,7 @@ body.t-memo .stage{top:150px;height:1330px;left:50px;right:50px;justify-content:
 body.t-memo #bot{top:1560px;right:70px}
 .memo{background:#fbf6e9;color:#1f1b14;border-radius:26px;padding:46px 42px 40px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
 .memo .tt{color:#1f1b14;border-bottom:4px dashed #d9cfb5;padding-bottom:14px}
-.memo .nm{color:#1f1b14}.memo .ln{color:#5d5545;font-weight:600}
+.memo .nm{color:#1f1b14}.memo .ln{color:#5d5545;font-weight:600;font-size:calc(var(--k,1)*25px)}
 .memo .it{border-left-color:#f0b400}.memo .ft{color:#7a7060}
 #bot{position:absolute;right:170px;top:1036px;width:144px;height:153px;image-rendering:pixelated}
 #fx,#topfx{position:absolute;left:0;top:0;width:1080px;height:1920px;image-rendering:pixelated}
