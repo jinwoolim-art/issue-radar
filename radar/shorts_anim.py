@@ -297,8 +297,11 @@ body.t-memo #bot{top:1560px;right:70px}
 .memo .tt{color:#1f1b14;border-bottom:4px dashed #d9cfb5;padding-bottom:14px}
 .memo .nm{color:#1f1b14}.memo .ln{color:#5d5545;font-weight:600;font-size:calc(var(--k,1)*25px)}
 .memo .it{border-left-color:#f0b400}.memo .ft{color:#7a7060}
-.memo .brand{display:flex;align-items:center;gap:18px;margin-top:6px;background:#1f1b14;color:#fbf6e9;border-radius:18px;padding:16px 24px;font-size:32px}
-.memo .brand b{font-weight:900;color:#ffd166}.memo .brand span{color:#cfc6b2;font-size:26px}
+/* 메모지 장면: 아래 로봇 옆에 채널 이름·주소 (캡처해서 공유될 때 찾아오게) */
+#brand{position:absolute;top:1578px;right:236px;text-align:right;line-height:1.25}
+#brand b{display:block;font-size:46px;font-weight:900;color:var(--hot);letter-spacing:-1px}
+#brand span{display:block;font-size:30px;font-weight:700;color:var(--fg)}
+#brand i{display:block;font-style:normal;font-size:24px;color:var(--muted)}
 #bot{position:absolute;right:170px;top:1036px;width:144px;height:153px;image-rendering:pixelated}
 #fx,#topfx{position:absolute;left:0;top:0;width:1080px;height:1920px;image-rendering:pixelated}
 #news{display:none;position:absolute;left:540px;top:300px;background:var(--hot);color:#1a1300;font:900 120px/1 "Apple SD Gothic Neo",sans-serif;
@@ -993,7 +996,6 @@ def _body(sc: dict) -> str:
         return (f'<div class="info{" memo" if t == "memo" else ""}"><div class="tt rv">{f(sc["title"])}</div>'
                 + "".join(f'<div class="it rv"><div class="nm">{f(it["name"])}</div>' + "".join(f'<div class="ln">{f(x)}</div>' for x in it.get("lines", [])) + "</div>"
                           for it in sc["items"]) + (f'<div class="ft rv">{f(sc["foot"])}</div>' if sc.get("foot") else "")
-                + (f'<div class="brand rv"><b>{html.escape(sc["brand"][0])}</b><span>유튜브 · 틱톡</span><b>{html.escape(sc["brand"][1])}</b></div>' if t == "memo" and sc.get("brand") else "")
                 + "</div>")
     if t == "quote":
         return f'<div class="quote rv">“{f(sc["quote"])}”</div><div class="qsrc rv">— {f(sc["by"])}</div>'
@@ -1018,7 +1020,8 @@ def _page(sc: dict, i: int, n: int, speech: float, offset: float = 0.0, chirp: f
           .replace("%OFFSET%", f"{offset:.3f}").replace("%CHIRP%", f"{chirp:.3f}").replace("%INTRO%", f"{intro:.3f}").replace("%IE%", f"{intro / INTRO_SPEED:.3f}").replace("%FXAT%", f"{fx_at:.3f}").replace("%IKIND%", json.dumps(ikind)).replace("%ACC%", json.dumps(acc)))
     return (f"<html><head><meta charset='utf-8'><style>{CSS}</style></head><body class='t-{sc['type']}'>"
             f'<div class="top"><span class="kicker">{_fmt(keyword) if intro else ""}</span><span class="dots">{dots}</span></div>'
-            f'<div class="stage">{_body(sc)}</div><canvas id="fx" width="1080" height="1920"></canvas><div class="cap">{_caption(sc.get("narration", ""))}</div>'
+            + (f'<div id="brand"><b>{html.escape(sc["brand"][0])}</b><span>{html.escape(sc["brand"][1])}</span><i>유튜브 · 틱톡</i></div>' if sc.get("brand") else "")
+            + f'<div class="stage">{_body(sc)}</div><canvas id="fx" width="1080" height="1920"></canvas><div class="cap">{_caption(sc.get("narration", ""))}</div>'
             f'<div id="bang">!</div><div id="news">{html.escape(intro_text)}</div><canvas id="bot" width="16" height="17"></canvas><canvas id="topfx" width="1080" height="1920"></canvas>'
             f'<script>{js}</script></body></html>')
 
