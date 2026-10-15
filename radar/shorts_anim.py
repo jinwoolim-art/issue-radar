@@ -249,6 +249,7 @@ body{width:1080px;height:1920px;background:radial-gradient(1200px 900px at 80% 1
 .stage{position:absolute;top:250px;left:80px;right:160px;height:770px;display:flex;flex-direction:column;justify-content:center;gap:30px}
 .cap{position:absolute;top:1180px;left:70px;right:150px;background:rgba(0,0,0,.55);border-radius:28px;padding:30px 36px;
  font-size:50px;line-height:1.38;font-weight:700;text-wrap:balance}
+.cap:empty{display:none}
 .cap span{opacity:.35}.cap span.on{opacity:1}.cap mark{background:none;color:var(--hot)}
 .tag{position:absolute;bottom:90px;left:80px;font-size:28px;color:var(--muted)}
 .rv{opacity:0}
@@ -1006,7 +1007,7 @@ def _page(sc: dict, i: int, n: int, speech: float, offset: float = 0.0, chirp: f
           .replace("%OFFSET%", f"{offset:.3f}").replace("%CHIRP%", f"{chirp:.3f}").replace("%INTRO%", f"{intro:.3f}").replace("%IE%", f"{intro / INTRO_SPEED:.3f}").replace("%FXAT%", f"{fx_at:.3f}").replace("%IKIND%", json.dumps(ikind)).replace("%ACC%", json.dumps(acc)))
     return (f"<html><head><meta charset='utf-8'><style>{CSS}</style></head><body class='t-{sc['type']}'>"
             f'<div class="top"><span class="kicker">{_fmt(keyword) if intro else ""}</span><span class="dots">{dots}</span></div>'
-            f'<div class="stage">{_body(sc)}</div><canvas id="fx" width="1080" height="1920"></canvas><div class="cap">{_caption(sc["narration"])}</div>'
+            f'<div class="stage">{_body(sc)}</div><canvas id="fx" width="1080" height="1920"></canvas><div class="cap">{_caption(sc.get("narration", ""))}</div>'
             f'<div id="bang">!</div><div id="news">{html.escape(intro_text)}</div><canvas id="bot" width="16" height="17"></canvas><canvas id="topfx" width="1080" height="1920"></canvas>'
             f'<script>{js}</script></body></html>')
 
@@ -1024,16 +1025,20 @@ def render(spec_path: str) -> Path:
     extra = {k: str(voice[k]) for k in ("alpha", "pitch") if k in voice}
     durs = []
     for i, sc in enumerate(scenes):
-        text = re.sub(r":[a-z_]+:", "", sc["narration"]).replace("**", "").strip()
+        text = re.sub(r":[a-z_]+:", "", sc.get("narration", "")).replace("**", "").strip()
         raw = work / f"s{i}.voice.mp3"
-        if not (voice["tts"] == "clova" and _clova(text, voice["speaker"], str(voice["speed"]), raw, extra)):
+        if not text:                          # 말 없는 장면(마지막 종합 화면): 무음, 길이는 hold
+            raw = work / f"s{i}.voice.silent.wav"
+            _run(["ffmpeg", "-y", "-f", "lavfi", "-i", f"anullsrc=r={SR}:cl=mono", "-t", "0.05", str(raw)])
+        elif not (voice["tts"] == "clova" and _clova(text, voice["speaker"], str(voice["speed"]), raw, extra)):
             raw = work / f"s{i}.voice.aiff"
             _run(["say", "-v", spec.get("voice", "Yuna"), "-r", str(spec.get("rate", 200)), "-o", str(raw), text])
-        trim = work / f"s{i}.voice.wav"      # 목소리 앞뒤 무음 잘라내기 → 말 끝나면 바로 다음 컷
-        _run(["ffmpeg", "-y", "-i", str(raw), "-af", "silenceremove=start_periods=1:start_threshold=-50dB,areverse,"
-              "silenceremove=start_periods=1:start_threshold=-50dB,areverse", str(trim)])
-        raw = trim
-        speech = float(_run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(raw)]))
+        if text:
+            trim = work / f"s{i}.voice.wav"      # 목소리 앞뒤 무음 잘라내기 → 말 끝나면 바로 다음 컷
+            _run(["ffmpeg", "-y", "-i", str(raw), "-af", "silenceremove=start_periods=1:start_threshold=-50dB,areverse,"
+                  "silenceremove=start_periods=1:start_threshold=-50dB,areverse", str(trim)])
+            raw = trim
+        speech = float(_run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(raw)])) if text else 0.0
         ik = _intro_kind(spec, Path(spec_path).stem) if i == 0 else None     # 첫 장면엔 채널 오프닝
         intro = INTROS[ik] if ik else 0.0
         ie = intro / INTRO_SPEED              # 화면에 실제로 보이는 오프닝 길이
@@ -1045,6 +1050,8 @@ def render(spec_path: str) -> Path:
             chirp = _chirp({"hook": "bibik", "outro": "down"}.get(sc["type"], "biri"), i, work / f"s{i}.chirp.wav")
         offset = round(ie + 0.03 if ik else min(chirp, 0.18), 3)   # 로봇 소리 끝자락에 말이 겹쳐 들어감
         dur = offset + speech + PAD
+        if not text:
+            dur = max(dur, sc.get("hold", 2.0))      # 종합 화면은 목소리 없이 잠깐 멈춰 보여 줌
         ins = ["-i", str(raw), "-i", str(work / f"s{i}.chirp.wav")]
         mix = (f"[0:a]aresample={SR},aformat=channel_layouts=stereo,adelay={int(offset * 1000)}:all=1[v];"
                f"[1:a]aformat=channel_layouts=stereo[c];")
