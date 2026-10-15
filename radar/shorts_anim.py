@@ -220,9 +220,19 @@ def _chirp(kind: str, seed: int, out: Path) -> float:
     return sig.size / SR
 
 
+ICONS = ROOT / "data" / "icons"     # 탐님 아이콘 시트에서 잘라 낸 그림 (이모지 대신)
+
+
+def _icon(name: str) -> str:
+    import base64
+    f = ICONS / f"{name}.png"
+    return f'<img class="ic" src="data:image/png;base64,{base64.b64encode(f.read_bytes()).decode()}">' if f.exists() else ""
+
+
 def _fmt(s) -> str:
-    """글자 이스케이프 + **강조** → 형광펜, 줄바꿈 → <br>"""
+    """글자 이스케이프 + **강조** → 형광펜, 줄바꿈 → <br>, :이름: → 아이콘"""
     s = html.escape(str(s)).replace("\n", "<br>")
+    s = re.sub(r":([a-z_]+):", lambda m: _icon(m.group(1)) or m.group(0), s)
     return re.sub(r"\*\*(.+?)\*\*", r'<mark class="hl">\1</mark>', s)
 
 
@@ -233,7 +243,7 @@ body{width:1080px;height:1920px;background:radial-gradient(1200px 900px at 80% 1
  font-family:"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden;position:relative;word-break:keep-all}
 .top{position:absolute;top:120px;left:80px;right:160px;display:flex;align-items:center;gap:18px;z-index:5}
 .kicker:empty{display:none}
-.top .kicker{position:absolute;left:0;top:96px}
+.top .kicker{position:absolute;left:0;top:232px}   /* 틱톡·쇼츠 커버는 위아래가 잘림 → 안전 영역 안으로 */
 .kicker{color:var(--hot);font-weight:900;font-size:116px;letter-spacing:-2px;line-height:1.1;white-space:nowrap}   /* 오프닝 대표 키워드: 본 제목과 같은 노랑, 버튼 없이 */
 .dots{margin-left:auto;display:flex;gap:10px}.dots i{width:16px;height:16px;border-radius:50%;background:#33404f}.dots i.on{background:var(--fg)}
 .stage{position:absolute;top:250px;left:80px;right:160px;height:770px;display:flex;flex-direction:column;justify-content:center;gap:30px}
@@ -265,6 +275,9 @@ mark.hl{color:inherit;background:linear-gradient(transparent 58%,rgba(255,209,10
 .statl{font-size:56px;font-weight:800;line-height:1.3}.src{font-size:36px;color:var(--muted)}
 .quote{border-left:14px solid var(--accent);padding:10px 0 10px 40px;font-size:60px;font-weight:800;line-height:1.35}
 .qsrc{font-size:38px;color:var(--muted)}
+.ic{height:1.15em;width:auto;vertical-align:-0.25em;margin-right:.18em;border-radius:.22em}
+.big .ic{height:.92em;vertical-align:-0.06em;border-radius:.16em}
+.info .nm .ic{height:1.5em;vertical-align:-0.42em;margin-right:.28em}
 .info{display:flex;flex-direction:column;gap:calc(var(--k,1)*22px)}
 .info .badge2{align-self:flex-start;background:var(--hot);color:#1a1300;font-weight:900;font-size:30px;padding:6px 16px;border-radius:12px}
 .info .tt{font-size:calc(var(--k,1)*66px);font-weight:900;line-height:1.15;letter-spacing:-1px}
@@ -934,7 +947,8 @@ window.render = (t) => {
 def _body(sc: dict) -> str:
     t, f = sc["type"], _fmt
     if t == "hook":
-        size = "" if len(sc["big"]) <= 4 else ("mid" if len(sc["big"]) <= 7 else "sm")
+        n = len(re.sub(r":[a-z_]+:", "", sc["big"])) + (1 if re.search(r":[a-z_]+:", sc["big"]) else 0)   # 아이콘은 한 글자로 침
+        size = "" if n <= 4 else ("mid" if n <= 7 else "sm")
         return f'<div class="big {size} rv">{f(sc["big"])}</div><div class="h rv">{f(sc["text"])}</div>'
     if t == "compare":
         small = any(len(r) > 9 for c in (sc["left"], sc["right"]) for r in c["rows"])
@@ -966,7 +980,7 @@ def _body(sc: dict) -> str:
                        f'{html.escape(st["value"])}</span></div><div class="statl">{f(st["label"])}</div></div>'
                        for st in sc["stats"]) + (f'<div class="src rv">{f(sc["source"])}</div>' if sc.get("source") else "")
     if t == "info":          # 캡처각 정보 페이지: 제목 + 항목마다 이름과 작은 글씨 정보 여러 줄
-        return (f'<div class="info"><span class="badge2 rv">캡처해 두세요</span><div class="tt rv">{f(sc["title"])}</div>'
+        return (f'<div class="info"><div class="tt rv">{f(sc["title"])}</div>'
                 + "".join(f'<div class="it rv"><div class="nm">{f(it["name"])}</div>' + "".join(f'<div class="ln">{f(x)}</div>' for x in it.get("lines", [])) + "</div>"
                           for it in sc["items"]) + (f'<div class="ft rv">{f(sc["foot"])}</div>' if sc.get("foot") else "") + "</div>")
     if t == "quote":
@@ -977,7 +991,7 @@ def _body(sc: dict) -> str:
 def _caption(text: str) -> str:
     """자막을 어절 단위 span으로. **강조** 어절은 노란색."""
     out, inside = [], False
-    for w in text.split():
+    for w in re.sub(r":[a-z_]+:", "", text).split():
         hot = inside or w.startswith("**") or "**" in w
         inside = (inside + w.count("**")) % 2 == 1   # 강조가 여러 어절에 걸쳐도 이어지게
         w = html.escape(w.replace("**", ""))
@@ -1010,7 +1024,7 @@ def render(spec_path: str) -> Path:
     extra = {k: str(voice[k]) for k in ("alpha", "pitch") if k in voice}
     durs = []
     for i, sc in enumerate(scenes):
-        text = sc["narration"].replace("**", "")
+        text = re.sub(r":[a-z_]+:", "", sc["narration"]).replace("**", "").strip()
         raw = work / f"s{i}.voice.mp3"
         if not (voice["tts"] == "clova" and _clova(text, voice["speaker"], str(voice["speed"]), raw, extra)):
             raw = work / f"s{i}.voice.aiff"
