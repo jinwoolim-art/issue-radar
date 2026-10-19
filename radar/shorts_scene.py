@@ -5,6 +5,11 @@
 모든 움직임은 **멘트(내레이션)에 맞춰** 터진다 — 그림만 봐도, 소리만 들어도 내용이 전달되게.
 ai__scene류 계정을 참고해 2026-10-19 탐님과 함께 정한 포맷.
 
+채널별 비주얼 테마 (2026-10-20 확정, THEME 딕셔너리 참고)
+  삐빅 AI   — 순블랙 배경 + 메시 글로우 블롭 + frosted glass 카드, 메인 컬러 퍼플(가끔만 레드로 경고)
+  삐빅 크루 — 연그레이 배경 + 뉴모닉(입체 눌림) 카드, 메인 컬러 오렌지
+둘 다 레이아웃·애니메이션 로직은 동일하고 색·카드 질감만 다르다 (body.theme-ai / body.theme-crew로 CSS 분기).
+
 애니메이션 두 가지 기본 틀
   "단어 팝인"  — 글자 뭉치를 단어 단위로 나눠, 말하는 순간 통통 튀며 나타남 (훅 제목, 목업 타이핑, 흐름도 제목)
   "진행 애니메이션" — 막대가 차오르고, 숫자가 세어 올라가고, 화살표가 그어짐 (증거의 막대그래프, 흐름도의 화살표)
@@ -23,7 +28,8 @@ ai__scene류 계정을 참고해 2026-10-19 탐님과 함께 정한 포맷.
            ⚠️ value는 숫자로 끝나야 카운트업됨(예 "1,500자"). 꾸며낸 통계 금지 — 출처로 확인된 숫자만.
   flow   — 화살표로 이어진 단계, 카드가 순서대로 통통 튀며 등장 + 화살표가 그어짐
            (kicker, title, steps[{label,sub?,hi?,w?}], foot, narration) — 여러 단계짜리 소재에만
-  memo   — 말 없는 마지막 총정리 카드 (항목이 순서대로 올라옴, shorts_anim과 같은 형태)
+  memo   — 말 없는 마지막 총정리 카드 (항목이 순서대로 올라옴, shorts_anim과 같은 형태. 종이색 카드는 채널 불문 고정,
+           왼쪽 테두리 트림 색만 채널 액센트를 따름)
 
 모든 장면 공통: "source" 필드(선택) — 화면 구석에 작은 출처 라벨을 자동으로 붙인다 (예: "OpenAI 공식 평가 · 2026.10").
 실전편 제작 순서는 feedback_content_depth_checklist 메모리 참고: 소재 조사 → 근거 이미지 확보 → evidence 장면 → 쉬운 장면들.
@@ -41,6 +47,7 @@ VISUAL — hook 장면에 끼워 넣는 재사용 그래픽 부품 7종 (2026-10
 사용: python -m radar scene briefs/shorts/파일.json → out/shorts/파일-scene.mp4
 """
 import json
+import math
 import re
 import subprocess
 from pathlib import Path
@@ -51,6 +58,39 @@ from .shorts_anim import SR, VOICE, _clova, _fmt, _icon
 FPS = 30
 TAIL = 0.45
 BRAND = {"ai": ("삐빅 AI", "@bbibik_ai"), "crew": ("삐빅 크루", "@bbibik_crew")}
+
+# 채널별 비주얼 테마 토큰 (2026-10-20 확정) — 레이아웃은 공통, 색·카드 질감만 여기서 갈라짐
+THEME = {
+    "ai": {
+        "bg": "#07060B", "text": "#F5F5F7", "muted": "rgba(245,245,247,.55)", "faint": "rgba(245,245,247,.32)",
+        "accent": "#8B5CF6", "accent2": "#B59CFF", "bad": "#FF6B6B",
+        "grad": "linear-gradient(90deg,#8B5CF6,#B59CFF)", "badge_grad": "linear-gradient(135deg,#8B5CF6,#5B2FD1)",
+        "card": "rgba(255,255,255,.05)", "card_b": "rgba(255,255,255,.14)", "track": "rgba(255,255,255,.08)",
+        "field_bg": "rgba(0,0,0,.22)", "chrome": "rgba(255,255,255,.04)",
+    },
+    "crew": {
+        "bg": "#E7E4DD", "text": "#3A372E", "muted": "#827C6D", "faint": "#A39D8E",
+        "accent": "#E2672A", "accent2": "#F2954B", "bad": "#C4523A",
+        "grad": "linear-gradient(90deg,#F2954B,#E2672A)", "badge_grad": "linear-gradient(135deg,#F2954B,#E2672A)",
+        "card": "#E7E4DD", "card_b": "rgba(150,144,124,.35)", "track": "#DAD6CB",
+        "field_bg": "rgba(0,0,0,.055)", "chrome": "rgba(0,0,0,.045)",
+    },
+}
+
+
+def _theme_css(theme: str) -> str:
+    t = THEME[theme]
+    return (":root{" + "".join(f"--{k.replace('_', '-')}:{v};" for k, v in t.items()) + "}")
+
+
+def _blobs(theme: str) -> str:
+    """ai 테마 전용 배경 메시 글로우 블롭 2개. 크루(뉴모닉)는 블롭 없음."""
+    if theme != "ai":
+        return ""
+    return ('<div class="blob" style="left:-12%;top:8%;width:46%;aspect-ratio:1;'
+            'background:radial-gradient(circle,var(--accent),#5B2FD1 55%,transparent 75%);opacity:.4"></div>'
+            '<div class="blob" style="right:-14%;top:55%;width:42%;aspect-ratio:1;'
+            'background:radial-gradient(circle,var(--accent),#5B2FD1 55%,transparent 75%);opacity:.32"></div>')
 
 
 def _words(text: str) -> str:
@@ -86,134 +126,133 @@ def _img(path: str) -> str:
 
 CSS = """
 *{box-sizing:border-box;margin:0}
-body{width:1080px;height:1920px;background:#12151c;color:#f4f6f8;overflow:hidden;position:relative;
+body{width:1080px;height:1920px;background:var(--bg);color:var(--text);overflow:hidden;position:relative;
  font-family:"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all}
 .ic{height:1.1em;width:auto;vertical-align:-0.22em;margin-right:.14em;border-radius:.2em}
 .wd{display:inline-block;opacity:0}
-.wd.hl{color:#ffd166}
-.badge{position:absolute;right:52px;bottom:80px;width:64px;height:64px;border-radius:18px;background:#1c2330;
- border:1px solid #2a3647;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;
- color:#5ae0ff;opacity:0}
-.srcnote{position:absolute;left:52px;bottom:98px;right:140px;font-size:22px;color:#4a5566;line-height:1.4;opacity:0}
+.wd.hl{color:var(--accent2)}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);pointer-events:none}
+.badge{position:absolute;right:52px;bottom:80px;width:64px;height:64px;border-radius:50%;background:var(--badge-grad);
+ display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff;opacity:0}
+.srcnote{position:absolute;left:52px;bottom:98px;right:140px;font-size:22px;color:var(--faint);line-height:1.4;opacity:0}
+
+/* 카드 질감 — ai: frosted glass / crew: 뉴모닉 입체 눌림. 카드류 요소는 전부 .surf를 덧붙인다 */
+body.theme-ai .surf{background:var(--card);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);
+ border:1px solid var(--card-b)}
+body.theme-crew .surf{background:var(--card);box-shadow:-9px -9px 18px rgba(255,255,255,.85),9px 9px 20px rgba(150,144,124,.38)}
 
 /* evidence — 어려운 근거: 실제 캡처 이미지를 복잡한 그대로 */
-.evidence{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;padding-bottom:230px;background:#0b0d12}
-.evidence .kicker{padding:72px 80px 0;font-size:30px;font-weight:800;letter-spacing:.04em;color:#5ae0ff;opacity:0}
+.evidence{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;padding-bottom:230px}
+.evidence .kicker{padding:72px 80px 0;font-size:30px;font-weight:800;letter-spacing:.04em;color:var(--accent2);opacity:0}
 .evidence .title{padding:14px 80px 0;font-size:52px;font-weight:800;line-height:1.3}
-.evidence .frame{flex:1;margin:46px 60px 0;border-radius:28px;border:1px solid #232b38;overflow:hidden;position:relative;
- background:#05060a;opacity:0;transform:scale(.96)}
-.evidence .frame .chrome{display:flex;align-items:center;gap:9px;padding:18px 24px;background:#11151c;border-bottom:1px solid #1c2330}
+.evidence .frame{flex:1;margin:46px 60px 0;border-radius:28px;overflow:hidden;position:relative;opacity:0;transform:scale(.96)}
+.evidence .frame .chrome{display:flex;align-items:center;gap:9px;padding:18px 24px;background:var(--chrome);border-bottom:1px solid var(--card-b)}
 .evidence .frame .chrome .dot{width:12px;height:12px;border-radius:50%}
 .evidence .frame .chrome .dot.r{background:#ff5f57}.evidence .frame .chrome .dot.y{background:#febc2e}.evidence .frame .chrome .dot.g{background:#28c840}
-.evidence .frame .chrome .tag{margin-left:auto;font-size:22px;color:#5f6b7a}
+.evidence .frame .chrome .tag{margin-left:auto;font-size:22px;color:var(--muted)}
 .evidence .frame .shot-wrap{position:absolute;left:0;right:0;top:56px;bottom:0;overflow:hidden}
 .evidence .frame .shot{position:absolute;left:0;right:0;top:0;width:100%;height:auto}
-.evidence .note{padding:34px 80px 0;font-size:28px;color:#6b7c8f;opacity:0}
+.evidence .note{padding:34px 80px 0;font-size:28px;color:var(--muted);opacity:0}
 
 /* hook */
 .hook{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:64px;padding:0 90px}
 .hook .t{font-size:104px;font-weight:800;line-height:1.3;letter-spacing:-.01em}
 .hook.has-v .t{font-size:80px}
 
-/* visual 부품 7종 — hook 장면에 끼워 넣는 재사용 그래픽 (2026-10-20) */
+/* visual 부품 7종 — hook 장면에 끼워 넣는 재사용 그래픽 */
 .visual{opacity:0;transform:translateY(16px)}
 
-.vbadge{display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:#161c26;border:1px solid #2a3647;
- border-radius:28px;padding:38px 46px;width:fit-content}
-.vbadge .vnum{font-size:92px;font-weight:900;color:#ffd166;font-variant-numeric:tabular-nums}
-.vbadge .vlabel{font-size:30px;color:#9aa6b6;font-weight:600}
+.vbadge{display:flex;flex-direction:column;align-items:flex-start;gap:8px;border-radius:28px;padding:38px 46px;width:fit-content}
+.vbadge .vnum{font-size:92px;font-weight:900;color:var(--accent2);font-variant-numeric:tabular-nums}
+.vbadge .vlabel{font-size:30px;color:var(--muted);font-weight:600}
 
 .vcmp{display:flex;align-items:stretch;gap:20px}
-.vcmp .vcard{flex:1;background:#161c26;border:1px solid #2a3647;border-radius:24px;padding:32px 28px;
- display:flex;flex-direction:column;gap:10px;opacity:0;transform:translateY(14px) scale(.9)}
-.vcmp .vcard.bad{border-color:#4a2a2a}
-.vcmp .vcard.good{border-color:#2f4a32}
+.vcmp .vcard{flex:1;border-radius:24px;padding:32px 28px;display:flex;flex-direction:column;gap:10px;opacity:0;transform:scale(.9)}
+.vcmp .vcard.bad{border-color:var(--bad)}
+.vcmp .vcard.good{border-color:var(--accent)}
 .vcmp .vcard .vic{font-size:36px;font-weight:900}
-.vcmp .vcard.bad .vic{color:#ff7a6b}
-.vcmp .vcard.good .vic{color:#7bd88f}
-.vcmp .vcard .vlb{font-size:30px;font-weight:800;color:#e7ecf2}
-.vcmp .vcard .vnt{font-size:25px;color:#9aa6b6}
-.vcmp .vs{align-self:center;font-size:26px;font-weight:900;color:#4a5566;padding:0 4px}
+.vcmp .vcard.bad .vic{color:var(--bad)}
+.vcmp .vcard.good .vic{color:var(--accent2)}
+.vcmp .vcard .vlb{font-size:30px;font-weight:800;color:var(--text)}
+.vcmp .vcard .vnt{font-size:25px;color:var(--muted)}
+.vcmp .vs{align-self:center;font-size:26px;font-weight:900;color:var(--faint);padding:0 4px}
 
 .vring{display:flex;align-items:center;gap:30px}
 .vring .ringwrap{position:relative;width:176px;height:176px;flex-shrink:0}
 .vring .ringwrap svg{width:176px;height:176px;transform:rotate(-90deg)}
 .vring .ringwrap circle{fill:none;stroke-width:16}
-.vring .ringwrap .bg{stroke:#1c2330}
-.vring .ringwrap .fg{stroke:#ffd166;stroke-linecap:round}
+.vring .ringwrap .bg{stroke:var(--track)}
+.vring .ringwrap .fg{stroke:var(--accent);stroke-linecap:round}
 .vring .ringwrap .vpct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
- font-size:46px;font-weight:900;color:#ffd166;font-variant-numeric:tabular-nums}
-.vring .vlabel{font-size:30px;color:#9aa6b6;font-weight:600}
+ font-size:46px;font-weight:900;color:var(--accent2);font-variant-numeric:tabular-nums}
+.vring .vlabel{font-size:30px;color:var(--muted);font-weight:600}
 
 .vbars{display:flex;align-items:flex-end;gap:24px;height:200px}
 .vbars .vcol{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;height:100%;width:68px}
-.vbars .vcol .vb{width:100%;background:#ffd166;border-radius:10px 10px 4px 4px;height:0%}
-.vbars .vcol .vv{font-size:22px;color:#ffd166;font-weight:800}
-.vbars .vcol .vlb{font-size:22px;color:#9aa6b6}
+.vbars .vcol .vb{width:100%;background:var(--grad);border-radius:10px 10px 4px 4px;height:0%}
+.vbars .vcol .vv{font-size:22px;color:var(--accent2);font-weight:800}
+.vbars .vcol .vlb{font-size:22px;color:var(--muted)}
 
 .vnodes{display:flex;align-items:flex-start;gap:0}
 .vnodes .vnode{display:flex;flex-direction:column;align-items:center;gap:10px;width:140px;flex-shrink:0;opacity:0;transform:scale(.7)}
-.vnodes .vnode .vdot{width:54px;height:54px;border-radius:50%;background:#1c2330;border:2px solid #ffd166}
-.vnodes .vnode .vlb{font-size:25px;color:#e7ecf2;font-weight:700;text-align:center}
-.vnodes .vline{flex:1;height:3px;background:#232b38;margin-top:27px;position:relative;overflow:hidden}
-.vnodes .vline .vfill{position:absolute;left:0;top:0;bottom:0;background:#ffd166;width:0%}
+.vnodes .vnode .vdot{width:54px;height:54px;border-radius:50%;background:var(--card);border:2px solid var(--accent)}
+.vnodes .vnode .vlb{font-size:25px;color:var(--text);font-weight:700;text-align:center}
+.vnodes .vline{flex:1;height:3px;background:var(--card-b);margin-top:27px;position:relative;overflow:hidden}
+.vnodes .vline .vfill{position:absolute;left:0;top:0;bottom:0;background:var(--accent);width:0%}
 
 .vicons{display:flex;gap:18px;flex-wrap:wrap;max-width:900px}
-.vicons .vitem{display:flex;align-items:center;gap:12px;background:#161c26;border:1px solid #2a3647;border-radius:20px;
- padding:20px 26px;opacity:0;transform:scale(.8)}
+.vicons .vitem{display:flex;align-items:center;gap:12px;border-radius:20px;padding:20px 26px;opacity:0;transform:scale(.8)}
 .vicons .vitem .ic{height:1.5em}
-.vicons .vitem .vlb{font-size:28px;font-weight:700;color:#e7ecf2}
+.vicons .vitem .vlb{font-size:28px;font-weight:700;color:var(--text)}
 
 .vtoggle{display:inline-flex;gap:14px}
-.vtoggle .vopt{padding:20px 38px;font-size:30px;font-weight:700;border-radius:999px;border:1px solid #2a3647;
- color:#9aa6b6;background:#161c26}
-.vtoggle .vopt.active{color:#1a1608;background:#ffd166;border-color:#ffd166;opacity:0;transform:scale(.85)}
+.vtoggle .vopt{padding:20px 38px;font-size:30px;font-weight:700;border-radius:999px;color:var(--muted)}
+.vtoggle .vopt.active{color:#17121f;background:var(--grad)!important;border-color:transparent;opacity:0;transform:scale(.85)}
 
 /* mockup */
 .mockup{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;padding-bottom:210px}
 .mockup .kicker{padding:84px 80px 0;font-size:58px;font-weight:800;line-height:1.35}
 .mockup .win{flex:1;display:flex;align-items:center;padding:60px 66px 0}
-.mockup .win .box{width:100%;border-radius:32px;background:#0d1016;border:1px solid #232b38;overflow:hidden;opacity:0;transform:translateY(16px) scale(.97)}
-.mockup .win .path{display:flex;align-items:center;gap:10px;padding:24px 32px;border-bottom:1px solid #1c2330;font-size:28px;color:#5f6b7a;opacity:0}
+.mockup .win .box{width:100%;border-radius:32px;overflow:hidden;opacity:0;transform:translateY(16px) scale(.97)}
+.mockup .win .path{display:flex;align-items:center;gap:10px;padding:24px 32px;border-bottom:1px solid var(--card-b);font-size:28px;color:var(--muted);opacity:0}
 .mockup .win .path .dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
 .mockup .win .path .dot.r{background:#ff5f57}.mockup .win .path .dot.y{background:#febc2e}.mockup .win .path .dot.g{background:#28c840}
 .mockup .win .path .ptxt{margin-left:8px}
 .mockup .win .body{padding:40px 38px 44px}
-.mockup .win .plabel{font-size:28px;color:#5f6b7a;margin-bottom:18px;opacity:0}
-.mockup .win .field{border:1px solid #2a3647;border-radius:22px;padding:32px;font-size:36px;line-height:1.75;color:#e7ecf2;background:#10151e}
-.mockup .cursor{display:inline-block;width:4px;height:36px;background:#ffd166;vertical-align:-7px;margin-left:3px;opacity:0}
-.mockup .foot{padding:50px 80px 0;font-size:32px;color:#9aa6b6;opacity:0}
+.mockup .win .plabel{font-size:28px;color:var(--muted);margin-bottom:18px;opacity:0}
+.mockup .win .field{border:1px solid var(--card-b);border-radius:22px;padding:32px;font-size:36px;line-height:1.75;color:var(--text);background:var(--field-bg)}
+.mockup .cursor{display:inline-block;width:4px;height:36px;background:var(--accent2);vertical-align:-7px;margin-left:3px;opacity:0}
+.mockup .foot{padding:50px 80px 0;font-size:32px;color:var(--muted);opacity:0}
 
 /* proof */
 .proof{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;padding-bottom:210px}
-.proof .headline{padding:84px 80px 0;font-size:70px;font-weight:800;line-height:1.3}
-.proof .bars{flex:1;display:flex;flex-direction:column;justify-content:center;padding:70px 80px 0;gap:52px}
+.proof .headline{padding:84px 80px 0;font-size:66px;font-weight:800;line-height:1.3}
+.proof .mid{flex:1;display:flex;align-items:center;padding:56px 70px 0}
+.proof .panel{width:100%;border-radius:32px;padding:44px 40px 38px;display:flex;flex-direction:column;gap:40px}
 .proof .row{display:flex;flex-direction:column;gap:18px;opacity:0;transform:translateY(10px)}
-.proof .row .lv{display:flex;justify-content:space-between;font-size:32px;color:#9aa6b6}
-.proof .row .lv b{color:#e7ecf2;font-size:34px;font-variant-numeric:tabular-nums}
-.proof .row.after .lv b{color:#ffd166;font-weight:800}
-.proof .track{height:34px;border-radius:17px;background:#1c2330;overflow:hidden}
-.proof .fill{height:100%;background:#3a4252;width:0%}
-.proof .row.after .fill{background:#ffd166;box-shadow:0 0 0 0 rgba(255,209,102,.5)}
-.proof .note{padding:0 80px;font-size:30px;color:#6b7c8f;opacity:0}
-.proof .foot{padding:36px 80px 0;font-size:32px;color:#9aa6b6;opacity:0}
+.proof .row .lv{display:flex;justify-content:space-between;font-size:30px;color:var(--muted)}
+.proof .row .lv b{color:var(--text);font-size:32px;font-variant-numeric:tabular-nums}
+.proof .row.after .lv b{color:var(--accent2);font-weight:800}
+.proof .track{height:30px;border-radius:15px;background:var(--track)}
+.proof .fill{height:100%;background:var(--grad);width:0%;border-radius:15px}
+.proof .note{font-size:28px;color:var(--muted);opacity:0}
+.proof .foot{padding:36px 80px 0;font-size:32px;color:var(--muted);opacity:0}
 
 /* flow */
 .flow{position:absolute;left:0;right:0;top:0;bottom:0}
-.flow .kicker{position:absolute;left:80px;top:72px;font-size:28px;font-weight:800;letter-spacing:.04em;color:#ffd166;opacity:0}
+.flow .kicker{position:absolute;left:80px;top:72px;font-size:28px;font-weight:800;letter-spacing:.04em;color:var(--accent2);opacity:0}
 .flow .title{position:absolute;left:80px;top:118px;width:640px;font-size:58px;font-weight:800;line-height:1.3}
 .flow .card{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;
- border-radius:26px;background:#1c2330;border:1px solid #2a3647;color:#e7ecf2;font-size:32px;font-weight:700;padding:16px;
- opacity:0;transform:scale(.75)}
-.flow .card.hi{background:#1c1510;border-color:#ffd166;color:#ffd166;font-weight:800}
-.flow .sub{display:block;font-size:24px;font-weight:500;color:#9aa6b6;margin-top:6px}
-.flow .foot{position:absolute;left:80px;right:80px;bottom:150px;font-size:32px;color:#9aa6b6;opacity:0}
+ border-radius:26px;color:var(--text);font-size:32px;font-weight:700;padding:16px;opacity:0;transform:scale(.75)}
+.flow .card.hi{border-color:var(--accent)!important;color:var(--accent2);font-weight:800}
+.flow .sub{display:block;font-size:24px;font-weight:500;color:var(--muted);margin-top:6px}
+.flow .foot{position:absolute;left:80px;right:80px;bottom:150px;font-size:32px;color:var(--muted);opacity:0}
 
-/* memo */
+/* memo — 항상 종이색 카드(채널 불문 고정), 트림 컬러만 채널 액센트 */
 .memo{position:absolute;left:66px;right:66px;top:170px;bottom:150px;background:#fbf7f0;border-radius:40px;
  padding:64px 58px 50px;box-shadow:0 18px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:30px;overflow:hidden;opacity:0}
 .memo .tt{font-size:64px;font-weight:900;color:#1f1b14;line-height:1.18;border-bottom:5px dashed #d9cfb5;padding-bottom:22px}
-.memo .it{border-left:9px solid #f0b400;padding:4px 0 4px 28px;opacity:0;transform:translateY(14px)}
+.memo .it{border-left:9px solid var(--accent);padding:4px 0 4px 28px;opacity:0;transform:translateY(14px)}
 .memo .nm{font-size:40px;font-weight:900;color:#1f1b14;line-height:1.3}
 .memo .nm .ic{height:1.35em;vertical-align:-0.36em;margin-right:.24em}
 .memo .ln{font-size:28px;color:#5d5545;font-weight:600;line-height:1.42;margin-top:4px}
@@ -279,10 +318,9 @@ def _numval(s: str) -> float:
 
 def _visual(v: dict, s: float, e: float) -> str:
     """hook 장면에 끼워 넣는 그래픽 부품 7종. s~e는 등장 구간(SPEECH 비율)."""
-    import math
     vt = v["type"]
     if vt == "badge":
-        return (f'<div class="visual vbadge rv" data-frac="{s:.3f}">'
+        return (f'<div class="visual vbadge surf rv" data-frac="{s:.3f}">'
                 f'<div class="vnum pg" data-kind="count" data-target="{v["value"]}" data-start="{s:.3f}" data-end="{e:.3f}">0</div>'
                 f'<div class="vlabel">{_fmt(v.get("label", ""))}</div></div>')
     if vt == "compare":
@@ -290,7 +328,7 @@ def _visual(v: dict, s: float, e: float) -> str:
         s1, s2 = s, min(e, s + (e - s) * 0.6)
         def card(side, st, cls):
             ic = "✕" if side.get("bad") else ("✓" if side.get("good") else "")
-            return (f'<div class="vcard {cls} pg" data-kind="pop" data-start="{st:.3f}" data-end="{st + 0.01:.3f}">'
+            return (f'<div class="vcard {cls} surf pg" data-kind="pop" data-start="{st:.3f}" data-end="{st + 0.01:.3f}">'
                     f'<div class="vic">{ic}</div><div class="vlb">{_fmt(side["label"])}</div>'
                     f'<div class="vnt">{_fmt(side.get("note", ""))}</div></div>')
         return (f'<div class="visual vcmp rv" data-frac="{s:.3f}">'
@@ -340,7 +378,7 @@ def _visual(v: dict, s: float, e: float) -> str:
         tiles = []
         for i, it in enumerate(items):
             st = s + (e - s) * (i / max(n, 1)) * 0.75
-            tiles.append(f'<div class="vitem pg" data-kind="pop" data-start="{st:.3f}" data-end="{st + 0.01:.3f}">'
+            tiles.append(f'<div class="vitem surf pg" data-kind="pop" data-start="{st:.3f}" data-end="{st + 0.01:.3f}">'
                         f'{_icon(it["icon"])}<div class="vlb">{_fmt(it["label"])}</div></div>')
         return f'<div class="visual vicons rv" data-frac="{s:.3f}">' + "".join(tiles) + '</div>'
     if vt == "toggle":
@@ -349,22 +387,23 @@ def _visual(v: dict, s: float, e: float) -> str:
         tiles = []
         for i, o in enumerate(opts):
             if i == active:
-                tiles.append(f'<div class="vopt active pg" data-kind="pop" data-start="{e - 0.15:.3f}" data-end="{e - 0.14:.3f}">{_fmt(o)}</div>')
+                tiles.append(f'<div class="vopt active surf pg" data-kind="pop" data-start="{e - 0.15:.3f}" data-end="{e - 0.14:.3f}">{_fmt(o)}</div>')
             else:
-                tiles.append(f'<div class="vopt">{_fmt(o)}</div>')
+                tiles.append(f'<div class="vopt surf">{_fmt(o)}</div>')
         return f'<div class="visual vtoggle rv" data-frac="{s:.3f}">' + "".join(tiles) + '</div>'
     return ""
 
 
 def _page(sc: dict, brand: tuple, speech: float) -> str:
     t = sc["type"]
-    badge_txt = "AI" if brand[1].endswith("ai") else "크루"
+    theme = "ai" if brand[1].endswith("ai") else "crew"
+    badge_txt = "AI" if theme == "ai" else "크루"
     if t == "evidence":
         tag = sc.get("tag", "OFFICIAL SOURCE")
         img_src = _img(sc["image"])
         body = (f'<div class="evidence"><div class="kicker rv" data-frac="0">{_fmt(sc.get("kicker", ""))}</div>'
                 f'<div class="title">{_wblk(sc.get("title", ""), 0.0, 0.25)}</div>'
-                f'<div class="frame rv" data-at="0">'
+                f'<div class="frame rv surf" data-at="0">'
                 f'<div class="chrome"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>'
                 f'<span class="tag">{_fmt(tag)}</span></div>'
                 f'<div class="shot-wrap"><img class="shot pg" data-kind="pan" data-start="0.1" data-end="0.95" '
@@ -384,7 +423,7 @@ def _page(sc: dict, brand: tuple, speech: float) -> str:
         wtot = sum(len(x) for x in lines) or 1
         s = kic_end + 0.14
         body = f'<div class="mockup"><div class="kicker">{_wblk(sc["kicker"], 0.02, kic_end)}</div>'
-        body += (f'<div class="win"><div class="box rv" data-at="0">'
+        body += (f'<div class="win"><div class="box rv surf" data-at="0">'
                 f'<div class="path rv" data-frac="{path_at:.3f}"><span class="dot r"></span><span class="dot y"></span>'
                 f'<span class="dot g"></span><span class="ptxt">{_fmt(sc["path"])}</span></div>'
                 f'<div class="body"><div class="plabel rv" data-frac="{path_at + 0.1:.3f}">{_fmt(sc["prompt_label"])}</div>'
@@ -403,15 +442,15 @@ def _page(sc: dict, brand: tuple, speech: float) -> str:
         vmax = max(_numval(b["value"]), _numval(a["value"])) or 1
         b_pct = b.get("pct", round(_numval(b["value"]) / vmax * 100))
         a_pct = a.get("pct", round(_numval(a["value"]) / vmax * 100))
-        body = (f'<div class="proof"><div class="headline">{_wblk(sc["headline"], 0.02, 0.85)}</div>'
-                f'<div class="bars">'
+        body = (f'<div class="proof"><div class="headline">{_wblk(sc["headline"], 0.02, 0.8)}</div>'
+                f'<div class="mid"><div class="panel surf rv" data-at="0">'
                 f'<div class="row rv" data-frac="0.25"><div class="lv"><span>{_fmt(b["label"])}</span>'
                 f'<b class="pg" data-kind="count" data-target="{b["value"]}" data-start="0.3" data-end="0.55">0</b></div>'
                 f'<div class="track"><div class="fill pg" data-kind="bar" data-pct="{b_pct}" data-start="0.3" data-end="0.55"></div></div></div>'
                 f'<div class="row after rv" data-frac="0.55"><div class="lv"><span>{_fmt(a["label"])}</span>'
                 f'<b class="pg" data-kind="count" data-target="{a["value"]}" data-start="0.6" data-end="0.92">0</b></div>'
                 f'<div class="track"><div class="fill pg" data-kind="bar" data-pct="{a_pct}" data-start="0.6" data-end="0.92"></div></div></div>'
-                f'<div class="note rv" data-frac="0.95">{_fmt(sc.get("note", ""))}</div></div>'
+                f'<div class="note rv" data-frac="0.95">{_fmt(sc.get("note", ""))}</div></div></div>'
                 f'<div class="foot rv" data-frac="1.0">{_fmt(sc.get("foot", ""))}</div></div>')
     elif t == "flow":
         steps = sc["steps"]; n = len(steps)
@@ -422,7 +461,7 @@ def _page(sc: dict, brand: tuple, speech: float) -> str:
             h = 150 if st.get("sub") else 86
             frac = len(st["label"]) / wtot
             e = min(0.9, s + frac * (0.95 - 0.18))
-            cls = "card hi pg" if st.get("hi") else "card pg"
+            cls = "card hi surf pg" if st.get("hi") else "card surf pg"
             label = _fmt(st["label"]) + (f'<span class="sub">{_fmt(st["sub"])}</span>' if st.get("sub") else "")
             w = st.get("w", 320)
             cards.append(f'<div class="{cls}" data-kind="pop" data-start="{s:.3f}" data-end="{s + 0.01:.3f}" '
@@ -453,7 +492,10 @@ def _page(sc: dict, brand: tuple, speech: float) -> str:
         raise ValueError(f"모르는 장면 종류: {t}")
     srcnote = f'<div class="srcnote rv" data-frac="0.08">{_fmt(sc["source"])}</div>' if sc.get("source") else ""
     js = JS.replace("%SPEECH%", f"{max(speech, 0.01):.3f}")
-    return (f"<html><head><meta charset='utf-8'><style>{CSS}</style></head><body>{body}{srcnote}"
+    theme_css = _theme_css(theme)
+    blobs = _blobs(theme)
+    return (f"<html><head><meta charset='utf-8'><style>{theme_css}{CSS}</style></head>"
+            f"<body class='theme-{theme}'>{blobs}{body}{srcnote}"
             f'<div class="badge rv" data-frac="0.1">{badge_txt}</div><script>{js}</script></body></html>')
 
 
