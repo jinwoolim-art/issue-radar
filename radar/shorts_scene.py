@@ -15,6 +15,9 @@ ai__scene류 계정을 참고해 2026-10-19 탐님과 함께 정한 포맷.
            용어를 안 풀고 그대로 — "이런 근거가 있다"는 신뢰 신호. (image, kicker, source, narration)
            2026-10-20 탐님 피드백: 복잡해 보이는 자료를 먼저 보여줘야 그 다음 쉬운 설명이 "내가 대신 풀어준다"는 신뢰로 이어짐.
   hook   — 큰 글자 한 덩어리, 단어 팝인 (text, narration) — "근데 쉽게 말하면" 같은 전환 문구로도 씀
+           ⚠️ 2026-10-20 탐님 피드백: 텍스트만 있으면 "노래방 자막"처럼 보임. 멘트가 숫자·비교·개념을
+           말하면 "visual" 필드로 작은 그래픽 부품을 같이 띄울 것 — 듣는 정보=보는 정보가 되지 않게.
+           visual = {"type": "badge|compare|ring|bars|nodes|icons|toggle", ...} (아래 VISUAL 참고)
   mockup — 앱 화면 목업, 키커는 단어 팝인 + 줄마다 타이핑 (kicker, path, prompt_label, text_lines[], foot, narration)
   proof  — 막대그래프 전/후 비교 (headline, before{label,value}, after{label,value}, note, foot, narration)
            ⚠️ value는 숫자로 끝나야 카운트업됨(예 "1,500자"). 꾸며낸 통계 금지 — 출처로 확인된 숫자만.
@@ -24,6 +27,16 @@ ai__scene류 계정을 참고해 2026-10-19 탐님과 함께 정한 포맷.
 
 모든 장면 공통: "source" 필드(선택) — 화면 구석에 작은 출처 라벨을 자동으로 붙인다 (예: "OpenAI 공식 평가 · 2026.10").
 실전편 제작 순서는 feedback_content_depth_checklist 메모리 참고: 소재 조사 → 근거 이미지 확보 → evidence 장면 → 쉬운 장면들.
+
+VISUAL — hook 장면에 끼워 넣는 재사용 그래픽 부품 7종 (2026-10-20 탐님과 합의한 "스타일 시스템").
+멘트가 숫자/비교/목록/연결을 말하는 장면엔 반드시 이 중 하나를 골라 붙인다.
+  badge   — 큰 숫자 + 라벨, 카운트업. {"type":"badge","value":"2배","label":"지능지수 차이"}
+  compare — 좌우 비교 카드 + VS, 체크/엑스. {"type":"compare","left":{"label":"...","note":"...","bad":true},"right":{"label":"...","note":"...","good":true}}
+  ring    — 원형 진행률 + 중앙 퍼센트. {"type":"ring","pct":80,"label":"감지율"}
+  bars    — 작은 막대 여러 개, 순서대로 올라옴. {"type":"bars","items":[{"label":"10월","value":40},...]}  (value는 0~100)
+  nodes   — 점 2~4개를 선으로 연결(선이 그어짐). {"type":"nodes","items":["Claude","MCP","Slack"]}
+  icons   — 아이콘+라벨이 순서대로 팝인. {"type":"icons","items":[{"icon":"check","label":"무료"},...]}
+  toggle  — 스위치/슬라이더가 한쪽에서 다른쪽으로 이동. {"type":"toggle","options":["기본","최고"],"active":1}
 
 사용: python -m radar scene briefs/shorts/파일.json → out/shorts/파일-scene.mp4
 """
@@ -98,8 +111,63 @@ body{width:1080px;height:1920px;background:#12151c;color:#f4f6f8;overflow:hidden
 .evidence .note{padding:34px 80px 0;font-size:28px;color:#6b7c8f;opacity:0}
 
 /* hook */
-.hook{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;padding:0 90px}
+.hook{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:64px;padding:0 90px}
 .hook .t{font-size:104px;font-weight:800;line-height:1.3;letter-spacing:-.01em}
+.hook.has-v .t{font-size:80px}
+
+/* visual 부품 7종 — hook 장면에 끼워 넣는 재사용 그래픽 (2026-10-20) */
+.visual{opacity:0;transform:translateY(16px)}
+
+.vbadge{display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:#161c26;border:1px solid #2a3647;
+ border-radius:28px;padding:38px 46px;width:fit-content}
+.vbadge .vnum{font-size:92px;font-weight:900;color:#ffd166;font-variant-numeric:tabular-nums}
+.vbadge .vlabel{font-size:30px;color:#9aa6b6;font-weight:600}
+
+.vcmp{display:flex;align-items:stretch;gap:20px}
+.vcmp .vcard{flex:1;background:#161c26;border:1px solid #2a3647;border-radius:24px;padding:32px 28px;
+ display:flex;flex-direction:column;gap:10px;opacity:0;transform:translateY(14px) scale(.9)}
+.vcmp .vcard.bad{border-color:#4a2a2a}
+.vcmp .vcard.good{border-color:#2f4a32}
+.vcmp .vcard .vic{font-size:36px;font-weight:900}
+.vcmp .vcard.bad .vic{color:#ff7a6b}
+.vcmp .vcard.good .vic{color:#7bd88f}
+.vcmp .vcard .vlb{font-size:30px;font-weight:800;color:#e7ecf2}
+.vcmp .vcard .vnt{font-size:25px;color:#9aa6b6}
+.vcmp .vs{align-self:center;font-size:26px;font-weight:900;color:#4a5566;padding:0 4px}
+
+.vring{display:flex;align-items:center;gap:30px}
+.vring .ringwrap{position:relative;width:176px;height:176px;flex-shrink:0}
+.vring .ringwrap svg{width:176px;height:176px;transform:rotate(-90deg)}
+.vring .ringwrap circle{fill:none;stroke-width:16}
+.vring .ringwrap .bg{stroke:#1c2330}
+.vring .ringwrap .fg{stroke:#ffd166;stroke-linecap:round}
+.vring .ringwrap .vpct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+ font-size:46px;font-weight:900;color:#ffd166;font-variant-numeric:tabular-nums}
+.vring .vlabel{font-size:30px;color:#9aa6b6;font-weight:600}
+
+.vbars{display:flex;align-items:flex-end;gap:24px;height:200px}
+.vbars .vcol{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;height:100%;width:68px}
+.vbars .vcol .vb{width:100%;background:#ffd166;border-radius:10px 10px 4px 4px;height:0%}
+.vbars .vcol .vv{font-size:22px;color:#ffd166;font-weight:800}
+.vbars .vcol .vlb{font-size:22px;color:#9aa6b6}
+
+.vnodes{display:flex;align-items:flex-start;gap:0}
+.vnodes .vnode{display:flex;flex-direction:column;align-items:center;gap:10px;width:140px;flex-shrink:0;opacity:0;transform:scale(.7)}
+.vnodes .vnode .vdot{width:54px;height:54px;border-radius:50%;background:#1c2330;border:2px solid #ffd166}
+.vnodes .vnode .vlb{font-size:25px;color:#e7ecf2;font-weight:700;text-align:center}
+.vnodes .vline{flex:1;height:3px;background:#232b38;margin-top:27px;position:relative;overflow:hidden}
+.vnodes .vline .vfill{position:absolute;left:0;top:0;bottom:0;background:#ffd166;width:0%}
+
+.vicons{display:flex;gap:18px;flex-wrap:wrap;max-width:900px}
+.vicons .vitem{display:flex;align-items:center;gap:12px;background:#161c26;border:1px solid #2a3647;border-radius:20px;
+ padding:20px 26px;opacity:0;transform:scale(.8)}
+.vicons .vitem .ic{height:1.5em}
+.vicons .vitem .vlb{font-size:28px;font-weight:700;color:#e7ecf2}
+
+.vtoggle{display:inline-flex;gap:14px}
+.vtoggle .vopt{padding:20px 38px;font-size:30px;font-weight:700;border-radius:999px;border:1px solid #2a3647;
+ color:#9aa6b6;background:#161c26}
+.vtoggle .vopt.active{color:#1a1608;background:#ffd166;border-color:#ffd166;opacity:0;transform:scale(.85)}
 
 /* mockup */
 .mockup{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;padding-bottom:210px}
@@ -190,8 +258,9 @@ window.render = (t) => {
     const s = parseFloat(el.dataset.s), e = parseFloat(el.dataset.e), p = easeBack((t - s) / Math.max(0.05, e - s));
     const kind = el.dataset.kind;
     if (kind === 'bar') { const pct = parseFloat(el.dataset.pct || '100'); el.style.width = (Math.max(0, Math.min(1.08, p)) * pct) + '%'; }
+    else if (kind === 'vbar') { const pct = parseFloat(el.dataset.pct || '100'); el.style.height = (Math.max(0, Math.min(1.08, p)) * pct) + '%'; }
     else if (kind === 'count') el.textContent = fmtNum(el.dataset.target, Math.max(0, Math.min(1, p)));
-    else if (kind === 'stroke') { const len = parseFloat(el.dataset.len); el.style.strokeDashoffset = len * (1 - Math.max(0, Math.min(1, easeOut((t - s) / Math.max(0.05, e - s))))); }
+    else if (kind === 'stroke' || kind === 'ring') { const len = parseFloat(el.dataset.len); el.style.strokeDashoffset = len * (1 - Math.max(0, Math.min(1, easeOut((t - s) / Math.max(0.05, e - s))))); }
     else if (kind === 'pop') { const q = Math.max(0, Math.min(1, p)); el.style.opacity = t > s ? 1 : 0; el.style.transform = `scale(${0.75 + 0.25 * q})`; }
     else if (kind === 'pan') { const dist = parseFloat(el.dataset.dist || '0'); const q = Math.max(0, Math.min(1, easeOut((t - s) / Math.max(0.05, e - s)))); el.style.transform = `translateY(${-dist * q}px)`; }
   });
@@ -206,6 +275,85 @@ window.render = (t) => {
 def _numval(s: str) -> float:
     m = re.search(r"[\d.]+", str(s).replace(",", ""))
     return float(m.group()) if m else 0.0
+
+
+def _visual(v: dict, s: float, e: float) -> str:
+    """hook 장면에 끼워 넣는 그래픽 부품 7종. s~e는 등장 구간(SPEECH 비율)."""
+    import math
+    vt = v["type"]
+    if vt == "badge":
+        return (f'<div class="visual vbadge rv" data-frac="{s:.3f}">'
+                f'<div class="vnum pg" data-kind="count" data-target="{v["value"]}" data-start="{s:.3f}" data-end="{e:.3f}">0</div>'
+                f'<div class="vlabel">{_fmt(v.get("label", ""))}</div></div>')
+    if vt == "compare":
+        lf, rt = v["left"], v["right"]
+        s1, s2 = s, min(e, s + (e - s) * 0.6)
+        def card(side, st, cls):
+            ic = "✕" if side.get("bad") else ("✓" if side.get("good") else "")
+            return (f'<div class="vcard {cls} pg" data-kind="pop" data-start="{st:.3f}" data-end="{st + 0.01:.3f}">'
+                    f'<div class="vic">{ic}</div><div class="vlb">{_fmt(side["label"])}</div>'
+                    f'<div class="vnt">{_fmt(side.get("note", ""))}</div></div>')
+        return (f'<div class="visual vcmp rv" data-frac="{s:.3f}">'
+                + card(lf, s1, "bad" if lf.get("bad") else ("good" if lf.get("good") else ""))
+                + '<div class="vs">VS</div>'
+                + card(rt, s2, "bad" if rt.get("bad") else ("good" if rt.get("good") else ""))
+                + '</div>')
+    if vt == "ring":
+        r = 74
+        c = round(2 * math.pi * r, 1)
+        pct = v.get("pct", 0)
+        return (f'<div class="visual vring rv" data-frac="{s:.3f}"><div class="ringwrap">'
+                f'<svg viewBox="0 0 176 176"><circle class="bg" cx="88" cy="88" r="{r}"/>'
+                f'<circle class="fg pg" data-kind="ring" data-len="{c}" data-start="{s:.3f}" data-end="{e:.3f}" '
+                f'cx="88" cy="88" r="{r}" stroke-dasharray="{c}" stroke-dashoffset="{c}"/></svg>'
+                f'<div class="vpct pg" data-kind="count" data-target="{pct}%" data-start="{s:.3f}" data-end="{e:.3f}">0%</div></div>'
+                f'<div class="vlabel">{_fmt(v.get("label", ""))}</div></div>')
+    if vt == "bars":
+        items = v["items"]
+        vmax = max((_numval(it["value"]) for it in items), default=1) or 1
+        n = len(items)
+        cols = []
+        for i, it in enumerate(items):
+            st = s + (e - s) * (i / max(n, 1)) * 0.7
+            pct = round(_numval(it["value"]) / vmax * 100)
+            cols.append(f'<div class="vcol"><div class="vv pg" data-kind="count" data-target="{it["value"]}" '
+                        f'data-start="{st:.3f}" data-end="{st + 0.15:.3f}">0</div>'
+                        f'<div class="vb pg" data-kind="vbar" data-pct="{pct}" data-start="{st:.3f}" data-end="{st + 0.15:.3f}"></div>'
+                        f'<div class="vlb">{_fmt(it["label"])}</div></div>')
+        return f'<div class="visual vbars rv" data-frac="{s:.3f}">' + "".join(cols) + '</div>'
+    if vt == "nodes":
+        items = v["items"]
+        n = len(items)
+        parts = []
+        for i, name in enumerate(items):
+            st = s + (e - s) * (i / max(n, 1)) * 0.8
+            parts.append(f'<div class="vnode pg" data-kind="pop" data-start="{st:.3f}" data-end="{st + 0.01:.3f}">'
+                        f'<div class="vdot"></div><div class="vlb">{_fmt(name)}</div></div>')
+            if i < n - 1:
+                lst = st + 0.05
+                parts.append(f'<div class="vline"><div class="vfill pg" data-kind="bar" data-pct="100" '
+                            f'data-start="{lst:.3f}" data-end="{lst + 0.12:.3f}"></div></div>')
+        return f'<div class="visual vnodes rv" data-frac="{s:.3f}">' + "".join(parts) + '</div>'
+    if vt == "icons":
+        items = v["items"]
+        n = len(items)
+        tiles = []
+        for i, it in enumerate(items):
+            st = s + (e - s) * (i / max(n, 1)) * 0.75
+            tiles.append(f'<div class="vitem pg" data-kind="pop" data-start="{st:.3f}" data-end="{st + 0.01:.3f}">'
+                        f'{_icon(it["icon"])}<div class="vlb">{_fmt(it["label"])}</div></div>')
+        return f'<div class="visual vicons rv" data-frac="{s:.3f}">' + "".join(tiles) + '</div>'
+    if vt == "toggle":
+        opts = v["options"]
+        active = v.get("active", 0)
+        tiles = []
+        for i, o in enumerate(opts):
+            if i == active:
+                tiles.append(f'<div class="vopt active pg" data-kind="pop" data-start="{e - 0.15:.3f}" data-end="{e - 0.14:.3f}">{_fmt(o)}</div>')
+            else:
+                tiles.append(f'<div class="vopt">{_fmt(o)}</div>')
+        return f'<div class="visual vtoggle rv" data-frac="{s:.3f}">' + "".join(tiles) + '</div>'
+    return ""
 
 
 def _page(sc: dict, brand: tuple, speech: float) -> str:
@@ -223,7 +371,12 @@ def _page(sc: dict, brand: tuple, speech: float) -> str:
                 f'data-dist="{sc.get("pan", 160)}" src="{img_src}"></div></div>'
                 f'<div class="note rv" data-frac="0.3">{_fmt(sc.get("note", ""))}</div></div>')
     elif t == "hook":
-        body = f'<div class="hook"><div class="t">{_wblk(sc["text"], 0.02, 1.0)}</div></div>'
+        v = sc.get("visual")
+        if v:
+            body = (f'<div class="hook has-v"><div class="t">{_wblk(sc["text"], 0.02, 0.5)}</div>'
+                    + _visual(v, 0.5, 0.95) + '</div>')
+        else:
+            body = f'<div class="hook"><div class="t">{_wblk(sc["text"], 0.02, 1.0)}</div></div>'
     elif t == "mockup":
         kic_end = 0.22
         path_at = kic_end + 0.03
