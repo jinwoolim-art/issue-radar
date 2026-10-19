@@ -43,11 +43,6 @@ VISUAL — hook 장면에 끼워 넣는 재사용 그래픽 부품 7종 (2026-10
   nodes   — 점 2~4개를 선으로 연결(선이 그어짐). {"type":"nodes","items":["Claude","MCP","Slack"]}
   icons   — 아이콘+라벨이 순서대로 팝인. {"type":"icons","items":[{"icon":"check","label":"무료"},...]}
   toggle  — 스위치/슬라이더가 한쪽에서 다른쪽으로 이동. {"type":"toggle","options":["기본","최고"],"active":1}
-  converge — "복잡한 구조 → 핵심 키워드로 수렴"하는 모션. 실측 지표 카드 여러 개가 흩어져 있다가 중앙으로 모이며
-             사라지고, 그 자리에 압축된 키워드가 팝인. {"type":"converge","items":[{"value":"45점·2위","label":"지능지수"},...],
-             "result":["똑똑함","저렴함","빠름"]} — items는 반드시 evidence/proof에서 이미 검증된 실측 수치만. "복잡해
-             보이지만"류 멘트에 전용 — 2026-10-20 탐님 피드백: 정적 레이어가 아니라 "진짜 복잡한 구조가 실제로 줄어드는
-             움직임"이 있어야 함. 가짜 장식 데이터로 복잡함을 흉내내지 말 것(깊이 없는 컨텐츠는 오래 못 감).
 
 사용: python -m radar scene briefs/shorts/파일.json → out/shorts/파일-scene.mp4
 """
@@ -214,15 +209,6 @@ body.theme-crew .surf{background:var(--card);box-shadow:-9px -9px 18px rgba(255,
 .vtoggle .vopt{padding:20px 38px;font-size:30px;font-weight:700;border-radius:999px;color:var(--muted)}
 .vtoggle .vopt.active{color:#17121f;background:var(--grad)!important;border-color:transparent;opacity:0;transform:scale(.85)}
 
-/* converge — 복잡한 구조(여러 실측 지표)가 핵심 키워드로 수렴하는 모션 */
-.vconverge{position:relative;width:100%;height:860px}
-.vconverge .csrc{position:absolute;border-radius:22px;padding:22px 26px;opacity:0}
-.vconverge .csrc .cv{font-size:34px;font-weight:900;color:var(--accent2);font-variant-numeric:tabular-nums}
-.vconverge .csrc .cl{font-size:20px;color:var(--muted);margin-top:4px}
-.vconverge .result{position:absolute;top:50%;left:0;width:100%;transform:translateY(-50%);height:0}
-.vconverge .result .kw{position:absolute;top:-38px;background:var(--grad);color:#17121f;font-weight:900;font-size:32px;
- padding:20px 10px;border-radius:999px;box-sizing:border-box;opacity:0;transform:scale(.6)}
-
 /* mockup */
 .mockup{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;padding-bottom:210px}
 .mockup .kicker{padding:84px 80px 0;font-size:58px;font-weight:800;line-height:1.35}
@@ -316,12 +302,6 @@ window.render = (t) => {
     else if (kind === 'stroke' || kind === 'ring') { const len = parseFloat(el.dataset.len); el.style.strokeDashoffset = len * (1 - Math.max(0, Math.min(1, easeOut((t - s) / Math.max(0.05, e - s))))); }
     else if (kind === 'pop') { const q = Math.max(0, Math.min(1, p)); el.style.opacity = t > s ? 1 : 0; el.style.transform = `scale(${0.75 + 0.25 * q})`; }
     else if (kind === 'pan') { const dist = parseFloat(el.dataset.dist || '0'); const q = Math.max(0, Math.min(1, easeOut((t - s) / Math.max(0.05, e - s)))); el.style.transform = `translateY(${-dist * q}px)`; }
-    else if (kind === 'fly') {
-      const x0 = parseFloat(el.dataset.x0), y0 = parseFloat(el.dataset.y0), x1 = parseFloat(el.dataset.x1), y1 = parseFloat(el.dataset.y1);
-      const q = Math.max(0, Math.min(1, easeOut((t - s) / Math.max(0.05, e - s))));
-      el.style.left = (x0 + (x1 - x0) * q) + 'px'; el.style.top = (y0 + (y1 - y0) * q) + 'px';
-      el.style.opacity = t < s ? 0 : Math.max(0, 1 - q * 1.1); el.style.transform = `scale(${1 - q * 0.72})`;
-    }
   });
   document.querySelectorAll('.cursor').forEach(c => {
     const on = t >= parseFloat(c.dataset.from) && t < parseFloat(c.dataset.to);
@@ -411,33 +391,6 @@ def _visual(v: dict, s: float, e: float) -> str:
             else:
                 tiles.append(f'<div class="vopt surf">{_fmt(o)}</div>')
         return f'<div class="visual vtoggle rv" data-frac="{s:.3f}">' + "".join(tiles) + '</div>'
-    if vt == "converge":
-        items = v["items"]
-        box_w, box_h, card_w, card_h = 900, 860, 300, 150
-        corners = [(0, 10), (box_w - card_w, 0), (0, box_h - card_h - 10), (box_w - card_w, box_h - card_h)]
-        cx, cy = box_w / 2 - card_w / 2, box_h / 2 - card_h / 2
-        n = len(items)
-        conv_s, conv_e = s, s + (e - s) * 0.5
-        cards = []
-        for i, it in enumerate(items):
-            x0, y0 = corners[i % 4]
-            cards.append(f'<div class="csrc surf pg" data-kind="fly" data-start="{conv_s:.3f}" data-end="{conv_e:.3f}" '
-                        f'data-x0="{x0}" data-y0="{y0}" data-x1="{cx:.0f}" data-y1="{cy:.0f}" '
-                        f'style="left:{x0}px;top:{y0}px;width:{card_w}px;height:{card_h}px;box-sizing:border-box">'
-                        f'<div class="cv">{_fmt(it["value"])}</div><div class="cl">{_fmt(it["label"])}</div></div>')
-        kws = v.get("result", [])
-        m = max(len(kws), 1)
-        chip_w, chip_gap = 240, 20
-        row_w = m * chip_w + (m - 1) * chip_gap
-        row_x0 = box_w / 2 - row_w / 2
-        chips = []
-        for i, kw in enumerate(kws):
-            st = conv_e + 0.03 + i * (0.35 - 0.03) / m
-            cl = row_x0 + i * (chip_w + chip_gap)
-            chips.append(f'<div class="kw pg" data-kind="pop" data-start="{st:.3f}" data-end="{st + 0.01:.3f}" '
-                        f'style="left:{cl:.0f}px;width:{chip_w}px;text-align:center">{_fmt(kw)}</div>')
-        return (f'<div class="visual vconverge rv" data-frac="{s:.3f}">' + "".join(cards)
-                + f'<div class="result rv" data-frac="{conv_e:.3f}">' + "".join(chips) + '</div></div>')
     return ""
 
 
