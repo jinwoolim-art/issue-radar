@@ -95,6 +95,9 @@ def main():
     if cmd == "shorts2":
         from . import shorts_anim
         print("숏폼 샘플(v2 움직임) →", shorts_anim.render(sys.argv[2]))
+    if cmd == "scene":       # 씬 스타일 실전편 (주 1회, 로봇은 워터마크만)
+        from . import shorts_scene
+        print("실전편 →", shorts_scene.render(sys.argv[2]))
     if cmd == "dashboard":   # 업로드 대시보드 갱신 + 배포 (bbibik.pages.dev/dashboard)
         from . import dashboard
         dashboard.deploy()
