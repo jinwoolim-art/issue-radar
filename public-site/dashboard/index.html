@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BBIBIK 업로드 대시보드</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+main{max-width:860px}
+.day{margin:28px 0}
+.day h2{font-size:17px;margin:0 0 10px;display:flex;align-items:center;gap:10px}
+.day h2 .n{font-size:13px;color:var(--mute);font-weight:400}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;background:var(--card);border:1px solid var(--line);margin-bottom:8px}
+.ch{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.ch.ai{color:#3d5afe;background:#e8ecff}.ch.crew{color:#00897b;background:#ddf3ef}
+@media (prefers-color-scheme:dark){.ch.ai{color:#8c9eff;background:#232a4d}.ch.crew{color:#4dd0b8;background:#173832}}
+.time{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;min-width:42px}
+.title{flex:1;min-width:0;font-size:14px;line-height:1.4}
+.title a{color:inherit;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.badges{display:flex;gap:6px;flex-shrink:0}
+.badge{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;display:flex;align-items:center;gap:4px;cursor:default;border:1px solid transparent}
+.badge.yt{color:#fff;background:#2e7d32}
+.badge.yt.scheduled{color:#1a1300;background:#ffd166}
+.badge.yt.none{color:var(--mute);background:var(--line)}
+.badge.tt{cursor:pointer;user-select:none}
+.badge.tt.off{color:var(--mute);background:var(--line);border-color:var(--line)}
+.badge.tt.on{color:#fff;background:#fe2c55}
+.legend{font-size:12px;color:var(--mute);margin-top:4px}
+.stats{display:flex;gap:16px;flex-wrap:wrap;margin:16px 0 28px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;flex:1;min-width:120px}
+.stat b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--mute)}
+#err{display:none;color:#c0392b}
+</style>
+</head>
+<body>
+<main>
+<nav><b>BBIBIK CREW</b><a href="../index.html">소개</a><a href="../app/">업로더</a></nav>
+<h1>업로드 대시보드</h1>
+<p class="sub">날짜·채널별 유튜브 공개 상태 자동 표시 · 틱톡은 직접 체크 (이 브라우저에만 저장됨)</p>
+<div id="err">manifest.json을 불러오지 못했습니다.</div>
+<div class="stats" id="stats"></div>
+<div id="days"></div>
+<p class="legend">🟢 공개됨 · 🟡 예약됨 · ⚪ 기록 없음(옛 버전으로 교체된 영상) · 틱톡 배지는 직접 눌러서 체크</p>
+</main>
+<script>
+const CH = {ai: '삐빅 AI', crew: '삐빅 크루'};
+const YT = {public: ['🟢 공개', 'yt'], scheduled: ['🟡 예약', 'yt scheduled'], none: ['⚪ 기록없음', 'yt none']};
+function ttKey(r) { return 'tt_' + r.date + '_' + r.time + '_' + r.ch; }
+function ttState(r) { try { return localStorage.getItem(ttKey(r)) === '1'; } catch { return false; } }
+function toggleTt(r, el) {
+  const now = !ttState(r);
+  try { localStorage.setItem(ttKey(r), now ? '1' : '0'); } catch {}
+  el.className = 'badge tt ' + (now ? 'on' : 'off');
+  el.textContent = now ? '🎵 틱톡 ✓' : '🎵 틱톡';
+}
+fetch('../uploads/manifest.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(rows => {
+  const byDate = {};
+  for (const r of rows) (byDate[r.date] ||= []).push(r);
+  const dates = Object.keys(byDate).sort().reverse();
+  document.getElementById('days').innerHTML = dates.map(date => {
+    const items = byDate[date].sort((a, b) => a.time.localeCompare(b.time));
+    const d = new Date(date + 'T00:00:00+09:00');
+    const label = d.toLocaleDateString('ko-KR', {month: 'long', day: 'numeric', weekday: 'short'});
+    return `<div class="day"><h2>${label} <span class="n">${items.length}편</span></h2>` + items.map(r => {
+      const [ytLabel, ytCls] = YT[r.yt_status] || YT.none;
+      const ytBadge = r.yt_url ? `<a class="badge ${ytCls}" href="${r.yt_url}" target="_blank" rel="noopener">${ytLabel}</a>` : `<span class="badge ${ytCls}">${ytLabel}</span>`;
+      const on = ttState(r);
+      return `<div class="row">
+        <span class="ch ${r.ch}">${CH[r.ch]}</span>
+        <span class="time">${r.time}</span>
+        <span class="title">${r.yt_url ? `<a href="${r.yt_url}" target="_blank" rel="noopener">${r.title}</a>` : r.title}</span>
+        <span class="badges">${ytBadge}<span class="badge tt ${on ? 'on' : 'off'}" data-k="${ttKey(r)}">${on ? '🎵 틱톡 ✓' : '🎵 틱톡'}</span></span>
+      </div>`;
+    }).join('') + `</div>`;
+  }).join('');
+  // 토글 바인딩 (화면에 그려진 순서와 같은 순서로 다시 나열)
+  const flat = dates.flatMap(date => byDate[date].sort((a, b) => a.time.localeCompare(b.time)));
+  const pub = rows.filter(r => r.yt_status === 'public').length;
+  const sch = rows.filter(r => r.yt_status === 'scheduled').length;
+  function paintStats() {
+    const tt = rows.filter(ttState).length;
+    document.getElementById('stats').innerHTML = `
+      <div class="stat"><b>${rows.length}</b><span>전체 영상</span></div>
+      <div class="stat"><b>${pub}</b><span>유튜브 공개됨</span></div>
+      <div class="stat"><b>${sch}</b><span>유튜브 예약중</span></div>
+      <div class="stat"><b>${tt}</b><span>틱톡 체크됨</span></div>`;
+  }
+  document.querySelectorAll('.badge.tt').forEach((el, i) => {
+    el.onclick = () => { toggleTt(flat[i], el); paintStats(); };
+  });
+  paintStats();
+}).catch(() => { document.getElementById('err').style.display = 'block'; });
+</script>
+</body>
+</html>

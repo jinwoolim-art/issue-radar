@@ -95,6 +95,10 @@ def main():
     if cmd == "shorts2":
         from . import shorts_anim
         print("숏폼 샘플(v2 움직임) →", shorts_anim.render(sys.argv[2]))
+    if cmd == "dashboard":   # 업로드 대시보드 갱신 + 배포 (bbibik.pages.dev/dashboard)
+        from . import dashboard
+        dashboard.deploy()
+        return
     if cmd == "yt-login":    # 유튜브 채널 연결 (crew / ai)
         from . import yt_upload
         print("연결된 채널 →", yt_upload.login(sys.argv[2]))
