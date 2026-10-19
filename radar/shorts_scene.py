@@ -11,13 +11,19 @@ ai__scene류 계정을 참고해 2026-10-19 탐님과 함께 정한 포맷.
 둘 다 장면표에 시간을 직접 적지 않는다 — 글자 수 비율로 멘트 길이 안에 자동 배분한다 (shorts_anim의 자막 타이밍과 같은 방식).
 
 장면 종류
-  hook   — 큰 글자 한 덩어리, 단어 팝인 (text, narration)
+  evidence — "어려운 근거" 한 장. 실제 캡처 이미지(공식 문서·벤치마크·다이어그램)를 복잡한 그대로 짧게 보여줌.
+           용어를 안 풀고 그대로 — "이런 근거가 있다"는 신뢰 신호. (image, kicker, source, narration)
+           2026-10-20 탐님 피드백: 복잡해 보이는 자료를 먼저 보여줘야 그 다음 쉬운 설명이 "내가 대신 풀어준다"는 신뢰로 이어짐.
+  hook   — 큰 글자 한 덩어리, 단어 팝인 (text, narration) — "근데 쉽게 말하면" 같은 전환 문구로도 씀
   mockup — 앱 화면 목업, 키커는 단어 팝인 + 줄마다 타이핑 (kicker, path, prompt_label, text_lines[], foot, narration)
   proof  — 막대그래프 전/후 비교 (headline, before{label,value}, after{label,value}, note, foot, narration)
            ⚠️ value는 숫자로 끝나야 카운트업됨(예 "1,500자"). 꾸며낸 통계 금지 — 출처로 확인된 숫자만.
   flow   — 화살표로 이어진 단계, 카드가 순서대로 통통 튀며 등장 + 화살표가 그어짐
            (kicker, title, steps[{label,sub?,hi?,w?}], foot, narration) — 여러 단계짜리 소재에만
   memo   — 말 없는 마지막 총정리 카드 (항목이 순서대로 올라옴, shorts_anim과 같은 형태)
+
+모든 장면 공통: "source" 필드(선택) — 화면 구석에 작은 출처 라벨을 자동으로 붙인다 (예: "OpenAI 공식 평가 · 2026.10").
+실전편 제작 순서는 feedback_content_depth_checklist 메모리 참고: 소재 조사 → 근거 이미지 확보 → evidence 장면 → 쉬운 장면들.
 
 사용: python -m radar scene briefs/shorts/파일.json → out/shorts/파일-scene.mp4
 """
@@ -54,6 +60,17 @@ def _wblk(text: str, start: float, end: float, extra_cls: str = "") -> str:
     return f'<span class="wblk {extra_cls}" data-start="{start:.3f}" data-end="{end:.3f}">{_words(text)}</span>'
 
 
+def _img(path: str) -> str:
+    """로컬 캡처 이미지를 base64로 인라인 — path는 브리프 파일 기준 상대경로 또는 절대경로."""
+    import base64
+    p = Path(path)
+    if not p.is_absolute():
+        p = ROOT / path
+    ext = p.suffix.lstrip(".").lower() or "png"
+    mime = "jpeg" if ext in ("jpg", "jpeg") else ext
+    return f"data:image/{mime};base64,{base64.b64encode(p.read_bytes()).decode()}"
+
+
 CSS = """
 *{box-sizing:border-box;margin:0}
 body{width:1080px;height:1920px;background:#12151c;color:#f4f6f8;overflow:hidden;position:relative;
@@ -64,6 +81,21 @@ body{width:1080px;height:1920px;background:#12151c;color:#f4f6f8;overflow:hidden
 .badge{position:absolute;right:52px;bottom:80px;width:64px;height:64px;border-radius:18px;background:#1c2330;
  border:1px solid #2a3647;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;
  color:#5ae0ff;opacity:0}
+.srcnote{position:absolute;left:52px;bottom:98px;right:140px;font-size:22px;color:#4a5566;line-height:1.4;opacity:0}
+
+/* evidence — 어려운 근거: 실제 캡처 이미지를 복잡한 그대로 */
+.evidence{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;padding-bottom:230px;background:#0b0d12}
+.evidence .kicker{padding:72px 80px 0;font-size:30px;font-weight:800;letter-spacing:.04em;color:#5ae0ff;opacity:0}
+.evidence .title{padding:14px 80px 0;font-size:52px;font-weight:800;line-height:1.3}
+.evidence .frame{flex:1;margin:46px 60px 0;border-radius:28px;border:1px solid #232b38;overflow:hidden;position:relative;
+ background:#05060a;opacity:0;transform:scale(.96)}
+.evidence .frame .chrome{display:flex;align-items:center;gap:9px;padding:18px 24px;background:#11151c;border-bottom:1px solid #1c2330}
+.evidence .frame .chrome .dot{width:12px;height:12px;border-radius:50%}
+.evidence .frame .chrome .dot.r{background:#ff5f57}.evidence .frame .chrome .dot.y{background:#febc2e}.evidence .frame .chrome .dot.g{background:#28c840}
+.evidence .frame .chrome .tag{margin-left:auto;font-size:22px;color:#5f6b7a}
+.evidence .frame .shot-wrap{position:absolute;left:0;right:0;top:56px;bottom:0;overflow:hidden}
+.evidence .frame .shot{position:absolute;left:0;right:0;top:0;width:100%;height:auto}
+.evidence .note{padding:34px 80px 0;font-size:28px;color:#6b7c8f;opacity:0}
 
 /* hook */
 .hook{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;padding:0 90px}
@@ -74,8 +106,10 @@ body{width:1080px;height:1920px;background:#12151c;color:#f4f6f8;overflow:hidden
 .mockup .kicker{padding:84px 80px 0;font-size:58px;font-weight:800;line-height:1.35}
 .mockup .win{flex:1;display:flex;align-items:center;padding:60px 66px 0}
 .mockup .win .box{width:100%;border-radius:32px;background:#0d1016;border:1px solid #232b38;overflow:hidden;opacity:0;transform:translateY(16px) scale(.97)}
-.mockup .win .path{padding:26px 38px;border-bottom:1px solid #1c2330;font-size:30px;color:#5f6b7a;opacity:0}
-.mockup .win .path.on{color:#9fb0c3}
+.mockup .win .path{display:flex;align-items:center;gap:10px;padding:24px 32px;border-bottom:1px solid #1c2330;font-size:28px;color:#5f6b7a;opacity:0}
+.mockup .win .path .dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.mockup .win .path .dot.r{background:#ff5f57}.mockup .win .path .dot.y{background:#febc2e}.mockup .win .path .dot.g{background:#28c840}
+.mockup .win .path .ptxt{margin-left:8px}
 .mockup .win .body{padding:40px 38px 44px}
 .mockup .win .plabel{font-size:28px;color:#5f6b7a;margin-bottom:18px;opacity:0}
 .mockup .win .field{border:1px solid #2a3647;border-radius:22px;padding:32px;font-size:36px;line-height:1.75;color:#e7ecf2;background:#10151e}
@@ -155,10 +189,11 @@ window.render = (t) => {
   document.querySelectorAll('.pg').forEach(el => {
     const s = parseFloat(el.dataset.s), e = parseFloat(el.dataset.e), p = easeBack((t - s) / Math.max(0.05, e - s));
     const kind = el.dataset.kind;
-    if (kind === 'bar') el.style.width = (Math.max(0, Math.min(1.08, p)) * 100) + '%';
+    if (kind === 'bar') { const pct = parseFloat(el.dataset.pct || '100'); el.style.width = (Math.max(0, Math.min(1.08, p)) * pct) + '%'; }
     else if (kind === 'count') el.textContent = fmtNum(el.dataset.target, Math.max(0, Math.min(1, p)));
     else if (kind === 'stroke') { const len = parseFloat(el.dataset.len); el.style.strokeDashoffset = len * (1 - Math.max(0, Math.min(1, easeOut((t - s) / Math.max(0.05, e - s))))); }
     else if (kind === 'pop') { const q = Math.max(0, Math.min(1, p)); el.style.opacity = t > s ? 1 : 0; el.style.transform = `scale(${0.75 + 0.25 * q})`; }
+    else if (kind === 'pan') { const dist = parseFloat(el.dataset.dist || '0'); const q = Math.max(0, Math.min(1, easeOut((t - s) / Math.max(0.05, e - s)))); el.style.transform = `translateY(${-dist * q}px)`; }
   });
   document.querySelectorAll('.cursor').forEach(c => {
     const on = t >= parseFloat(c.dataset.from) && t < parseFloat(c.dataset.to);
@@ -168,10 +203,26 @@ window.render = (t) => {
 })();"""
 
 
+def _numval(s: str) -> float:
+    m = re.search(r"[\d.]+", str(s).replace(",", ""))
+    return float(m.group()) if m else 0.0
+
+
 def _page(sc: dict, brand: tuple, speech: float) -> str:
     t = sc["type"]
     badge_txt = "AI" if brand[1].endswith("ai") else "크루"
-    if t == "hook":
+    if t == "evidence":
+        tag = sc.get("tag", "OFFICIAL SOURCE")
+        img_src = _img(sc["image"])
+        body = (f'<div class="evidence"><div class="kicker rv" data-frac="0">{_fmt(sc.get("kicker", ""))}</div>'
+                f'<div class="title">{_wblk(sc.get("title", ""), 0.0, 0.25)}</div>'
+                f'<div class="frame rv" data-at="0">'
+                f'<div class="chrome"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>'
+                f'<span class="tag">{_fmt(tag)}</span></div>'
+                f'<div class="shot-wrap"><img class="shot pg" data-kind="pan" data-start="0.1" data-end="0.95" '
+                f'data-dist="{sc.get("pan", 160)}" src="{img_src}"></div></div>'
+                f'<div class="note rv" data-frac="0.3">{_fmt(sc.get("note", ""))}</div></div>')
+    elif t == "hook":
         body = f'<div class="hook"><div class="t">{_wblk(sc["text"], 0.02, 1.0)}</div></div>'
     elif t == "mockup":
         kic_end = 0.22
@@ -181,7 +232,8 @@ def _page(sc: dict, brand: tuple, speech: float) -> str:
         s = kic_end + 0.14
         body = f'<div class="mockup"><div class="kicker">{_wblk(sc["kicker"], 0.02, kic_end)}</div>'
         body += (f'<div class="win"><div class="box rv" data-at="0">'
-                f'<div class="path rv" data-frac="{path_at:.3f}">{_fmt(sc["path"])}</div>'
+                f'<div class="path rv" data-frac="{path_at:.3f}"><span class="dot r"></span><span class="dot y"></span>'
+                f'<span class="dot g"></span><span class="ptxt">{_fmt(sc["path"])}</span></div>'
                 f'<div class="body"><div class="plabel rv" data-frac="{path_at + 0.1:.3f}">{_fmt(sc["prompt_label"])}</div>'
                 f'<div class="field">')
         for li, line in enumerate(lines):
@@ -195,14 +247,17 @@ def _page(sc: dict, brand: tuple, speech: float) -> str:
         body += f'</div></div></div></div><div class="foot rv" data-frac="0.99">{_fmt(sc.get("foot", ""))}</div></div>'
     elif t == "proof":
         b, a = sc["before"], sc["after"]
+        vmax = max(_numval(b["value"]), _numval(a["value"])) or 1
+        b_pct = b.get("pct", round(_numval(b["value"]) / vmax * 100))
+        a_pct = a.get("pct", round(_numval(a["value"]) / vmax * 100))
         body = (f'<div class="proof"><div class="headline">{_wblk(sc["headline"], 0.02, 0.85)}</div>'
                 f'<div class="bars">'
                 f'<div class="row rv" data-frac="0.25"><div class="lv"><span>{_fmt(b["label"])}</span>'
                 f'<b class="pg" data-kind="count" data-target="{b["value"]}" data-start="0.3" data-end="0.55">0</b></div>'
-                f'<div class="track"><div class="fill pg" data-kind="bar" data-start="0.3" data-end="0.55"></div></div></div>'
+                f'<div class="track"><div class="fill pg" data-kind="bar" data-pct="{b_pct}" data-start="0.3" data-end="0.55"></div></div></div>'
                 f'<div class="row after rv" data-frac="0.55"><div class="lv"><span>{_fmt(a["label"])}</span>'
                 f'<b class="pg" data-kind="count" data-target="{a["value"]}" data-start="0.6" data-end="0.92">0</b></div>'
-                f'<div class="track"><div class="fill pg" data-kind="bar" data-start="0.6" data-end="0.92"></div></div></div>'
+                f'<div class="track"><div class="fill pg" data-kind="bar" data-pct="{a_pct}" data-start="0.6" data-end="0.92"></div></div></div>'
                 f'<div class="note rv" data-frac="0.95">{_fmt(sc.get("note", ""))}</div></div>'
                 f'<div class="foot rv" data-frac="1.0">{_fmt(sc.get("foot", ""))}</div></div>')
     elif t == "flow":
@@ -243,8 +298,9 @@ def _page(sc: dict, brand: tuple, speech: float) -> str:
                 f'<div class="ft rv" data-frac="{0.15 + len(sc["items"]) * 0.22 + 0.1:.3f}">{_fmt(sc.get("foot", ""))}</div></div>')
     else:
         raise ValueError(f"모르는 장면 종류: {t}")
+    srcnote = f'<div class="srcnote rv" data-frac="0.08">{_fmt(sc["source"])}</div>' if sc.get("source") else ""
     js = JS.replace("%SPEECH%", f"{max(speech, 0.01):.3f}")
-    return (f"<html><head><meta charset='utf-8'><style>{CSS}</style></head><body>{body}"
+    return (f"<html><head><meta charset='utf-8'><style>{CSS}</style></head><body>{body}{srcnote}"
             f'<div class="badge rv" data-frac="0.1">{badge_txt}</div><script>{js}</script></body></html>')
 
 
