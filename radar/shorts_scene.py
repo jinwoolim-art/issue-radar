@@ -50,7 +50,6 @@ import json
 import math
 import re
 import subprocess
-import wave
 from pathlib import Path
 
 from .shorts import OUT, ROOT, W, H, _run
@@ -61,8 +60,9 @@ TAIL = 0.45
 BRAND = {"ai": ("삐빅 AI", "@bbibik_ai"), "crew": ("삐빅 크루", "@bbibik_crew")}
 
 # 실전편 전용 캐릭터(2026-10-20) — "삐빅이가 성장했다" 컨셉. AI 채널에만 등장, 크루는 기존 배지 유지.
-# 목소리도 실전편 전용(매일 메인 ndain은 그대로 둠).
-AVATAR = {"closed": "data/avatar/mouth_closed.png", "smile": "data/avatar/mouth_smile.png", "open": "data/avatar/mouth_open.png"}
+# 목소리도 실전편 전용(매일 메인 ndain은 그대로 둠). 립싱크·흔들림은 시선을 뺏는다는 피드백으로
+# 걷어내고 정지 사진 한 장("open" = 입 벌린 컷)만 로고처럼 고정 배치.
+AVATAR = {"open": "data/avatar/mouth_open.png"}
 VOICE_CHAR = {"speaker": "nyejin", "speed": "-2"}
 
 # 채널별 비주얼 테마 토큰 (2026-10-20 확정) — 레이아웃은 공통, 색·카드 질감만 여기서 갈라짐
@@ -142,14 +142,14 @@ body{width:1080px;height:1920px;background:var(--bg);color:var(--text);overflow:
  display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff;opacity:0}
 .srcnote{position:absolute;left:52px;bottom:98px;right:140px;font-size:22px;color:var(--faint);line-height:1.4;opacity:0}
 
-/* avatar — 실전편 캐릭터(립싱크), AI 채널 전용.
-   흔들림(transform)은 바깥 래퍼에, 원형 클리핑은 안쪽 mask에 따로 — 같은 요소에 두면
-   Chromium이 프레임별 스크린샷에서 사각형 그림자/테두리를 흘리는 버그가 있었음(2026-10-20). */
-.avatar{position:absolute;right:50px;bottom:84px;width:270px;height:270px;opacity:0}
-.avatar .mask{position:absolute;inset:0;border-radius:50%;overflow:hidden;
+/* avatar — 실전편 캐릭터, AI 채널 전용. 2026-10-20 탐님 피드백: 립싱크·흔들림이 정신없고
+   시선을 뺏는다 — 전부 걷어내고 정지 사진 한 장 + "BBAI" 로고 텍스트로 단순화. */
+.avatarGroup{position:absolute;right:50px;bottom:84px;display:flex;align-items:center;gap:16px}
+.avatarGroup .logo{font-size:38px;font-weight:900;letter-spacing:.01em;background:var(--badge-grad);
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+.avatarGroup .pic{width:180px;height:180px;border-radius:50%;overflow:hidden;flex-shrink:0;
  border:4px solid var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.5)}
-.avatar .mface{position:absolute;top:50%;left:50%;width:132%;height:132%;transform:translate(-50%,-50%);
- object-fit:cover;opacity:0}
+.avatarGroup .pic img{width:132%;height:132%;object-fit:cover;position:relative;left:-16%;top:-16%}
 
 /* 카드 질감 — ai: frosted glass / crew: 뉴모닉 입체 눌림. 카드류 요소는 전부 .surf를 덧붙인다 */
 body.theme-ai .surf{background:var(--card);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);
@@ -276,7 +276,6 @@ body.theme-crew .surf{background:var(--card);box-shadow:-9px -9px 18px rgba(255,
 
 JS = r"""(() => {
 const SPEECH = %SPEECH%;
-const MOUTH = %MOUTH%;   // [[시각, 0|1|2], ...] 0=입다뭄 1=미소 2=입벌림 — 음량 기반으로 미리 계산됨
 const easeOut = x => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
 const easeBack = x => { x = Math.min(Math.max(x, 0), 1); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 
@@ -323,22 +322,6 @@ window.render = (t) => {
     const on = t >= parseFloat(c.dataset.from) && t < parseFloat(c.dataset.to);
     c.style.opacity = on ? (Math.floor(t * 2.6) % 2 ? 1 : 0.15) : 0;
   });
-  const av = document.querySelector('.avatar');
-  if (av && MOUTH.length) {
-    av.style.opacity = Math.max(0, Math.min(1, (t - 0.05) / 0.3));
-    av.style.transform = `translateY(${Math.sin(t * 2.1) * 2.5}px) scale(${1 + Math.sin(t * 2.1) * 0.008})`;
-    let idx = 0;
-    for (let i = 0; i < MOUTH.length; i++) { if (MOUTH[i][0] <= t) idx = i; else break; }
-    const segStart = MOUTH[idx][0], state = MOUTH[idx][1];
-    const prevState = idx > 0 ? MOUTH[idx - 1][1] : state;
-    const XFADE = 0.08;
-    const mix = Math.max(0, Math.min(1, (t - segStart) / XFADE));
-    ['closed', 'smile', 'open'].forEach((k, i) => {
-      const el = av.querySelector('.m-' + k);
-      if (!el) return;
-      el.style.opacity = i === state ? mix : (i === prevState ? 1 - mix : 0);
-    });
-  }
 };
 })();"""
 
@@ -346,56 +329,6 @@ window.render = (t) => {
 def _numval(s: str) -> float:
     m = re.search(r"[\d.]+", str(s).replace(",", ""))
     return float(m.group()) if m else 0.0
-
-
-def _mouth_transitions(wav_path: Path, dur: float) -> list:
-    """음량 기반 간단 립싱크 — wav 파일의 RMS 음량을 120ms 단위로 읽어 입모양 0/1/2(다뭄/미소/벌림)로
-    매핑하고, 상태가 바뀌는 시점만 [[시각, 상태], ...]로 뽑는다. 2026-10-20 — 실전편 캐릭터용.
-    ⚠️ 2026-10-20 탐님 피드백: 처음엔 50ms 단위라 0.1~0.2초마다 전환돼서 "정신없이 깜빡거림" —
-    윈도우를 120ms로 늘리고, 1칸짜리 스파이크 제거 + 최소 유지시간(0.22초) 병합을 추가해 진정시킴."""
-    import numpy as np
-    try:
-        with wave.open(str(wav_path), "rb") as wf:
-            sr = wf.getframerate()
-            n = wf.getnframes()
-            raw = wf.readframes(n)
-            sampwidth = wf.getsampwidth()
-            channels = wf.getnchannels()
-    except Exception:
-        return [[0.0, 0]]
-    dtype = {1: np.int8, 2: np.int16, 4: np.int32}.get(sampwidth, np.int16)
-    audio = np.frombuffer(raw, dtype=dtype).astype(np.float32)
-    if channels > 1:
-        audio = audio.reshape(-1, channels).mean(axis=1)
-    if len(audio) == 0:
-        return [[0.0, 0]]
-    peak_possible = float(np.iinfo(dtype).max)
-    audio /= peak_possible
-    win = max(1, int(sr * 0.12))
-    n_win = max(1, len(audio) // win)
-    rms = np.array([np.sqrt(np.mean(audio[i * win:(i + 1) * win] ** 2) + 1e-9) for i in range(n_win)])
-    peak = float(rms.max()) or 1.0
-    norm = rms / peak
-    lo, hi = 0.18, 0.5
-    states = [0 if v < lo else (1 if v < hi else 2) for v in norm]
-    for i in range(1, len(states) - 1):   # 1칸짜리 스파이크 제거
-        if states[i] != states[i - 1] and states[i] != states[i + 1] and states[i - 1] == states[i + 1]:
-            states[i] = states[i - 1]
-    win_dur = win / sr
-    min_hold = 0.22
-    transitions = [[0.0, states[0]]] if states else [[0.0, 0]]
-    for i in range(1, len(states)):
-        if states[i] == transitions[-1][1]:
-            continue
-        t = round(i * win_dur, 3)
-        if t - transitions[-1][0] < min_hold and len(transitions) > 1:
-            transitions.pop()   # 직전 전환이 너무 짧게 유지됐으면 취소하고 그 앞 상태로 돌아감
-            if transitions[-1][1] == states[i]:
-                continue
-        transitions.append([t, states[i]])
-    if transitions[-1][0] < dur:
-        transitions.append([round(dur, 3), 0])
-    return transitions
 
 
 def _visual(v: dict, s: float, e: float) -> str:
@@ -476,7 +409,7 @@ def _visual(v: dict, s: float, e: float) -> str:
     return ""
 
 
-def _page(sc: dict, brand: tuple, speech: float, mouth: list | None = None) -> str:
+def _page(sc: dict, brand: tuple, speech: float) -> str:
     t = sc["type"]
     theme = "ai" if brand[1].endswith("ai") else "crew"
     badge_txt = "AI" if theme == "ai" else "크루"
@@ -574,14 +507,11 @@ def _page(sc: dict, brand: tuple, speech: float, mouth: list | None = None) -> s
         raise ValueError(f"모르는 장면 종류: {t}")
     srcnote = f'<div class="srcnote rv" data-frac="0.08">{_fmt(sc["source"])}</div>' if sc.get("source") else ""
     if theme == "ai":
-        corner = ('<div class="avatar"><div class="mask">'
-                  f'<img class="mface m-closed" src="{_img(AVATAR["closed"])}">'
-                  f'<img class="mface m-smile" src="{_img(AVATAR["smile"])}">'
-                  f'<img class="mface m-open" src="{_img(AVATAR["open"])}">'
-                  '</div></div>')
+        corner = (f'<div class="avatarGroup rv" data-frac="0.1"><div class="logo">BBAI</div>'
+                  f'<div class="pic"><img src="{_img(AVATAR["open"])}"></div></div>')
     else:
         corner = f'<div class="badge rv" data-frac="0.1">{badge_txt}</div>'
-    js = JS.replace("%SPEECH%", f"{max(speech, 0.01):.3f}").replace("%MOUTH%", json.dumps(mouth or [[0.0, 0]]))
+    js = JS.replace("%SPEECH%", f"{max(speech, 0.01):.3f}")
     theme_css = _theme_css(theme)
     blobs = _blobs(theme)
     return (f"<html><head><meta charset='utf-8'><style>{theme_css}{CSS}</style></head>"
@@ -617,8 +547,7 @@ def render(spec_path: str) -> Path:
             speech = float(_run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(raw)]))
         hold_min = sc.get("hold", 0.0)
         dur = max(speech + TAIL, hold_min if not text else speech + TAIL)
-        mouth = _mouth_transitions(raw, dur) if ch == "ai" else None
-        durs.append((raw, speech, dur, mouth))
+        durs.append((raw, speech, dur))
 
     from playwright.sync_api import sync_playwright
     parts = []
@@ -626,8 +555,8 @@ def render(spec_path: str) -> Path:
         b = p.chromium.launch()
         pg = b.new_page(viewport={"width": W, "height": H})
         for i, sc in enumerate(scenes):
-            raw, speech, dur, mouth = durs[i]
-            pg.set_content(_page(sc, brand, speech if speech > 0 else dur, mouth))
+            raw, speech, dur = durs[i]
+            pg.set_content(_page(sc, brand, speech if speech > 0 else dur))
             seg = work / f"s{i}.mp4"
             enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-i", "-",
                                     "-i", str(raw), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
