@@ -64,7 +64,7 @@ BRAND = {"ai": ("삐빅 AI", "@bbibik_ai"), "crew": ("삐빅 크루", "@bbibik_c
 # 목소리도 실전편 전용(매일 메인 ndain은 그대로 둠). 립싱크·흔들림은 시선을 뺏는다는 피드백으로
 # 걷어내고 정지 사진 한 장("open" = 입 벌린 컷)만 로고처럼 고정 배치.
 AVATAR = {"open": "data/avatar/mouth_open.png"}
-VOICE_CHAR = {"speaker": "nyejin", "speed": "-2"}
+VOICE_CHAR = {"speaker": "nara", "speed": "-2"}   # 2026-10-20 탐님 최종 선택 — "부드럽고 듣기 편함"
 
 # 채널별 비주얼 테마 토큰 (2026-10-20 확정) — 레이아웃은 공통, 색·카드 질감만 여기서 갈라짐
 THEME = {
@@ -610,7 +610,7 @@ def render(spec_path: str) -> Path:
     work.mkdir(parents=True, exist_ok=True)
     ch = spec.get("ch", "ai")
     brand = BRAND.get(ch, BRAND["ai"])
-    voice = VOICE_CHAR if ch == "ai" else VOICE   # 실전편 캐릭터는 전용 목소리(nyejin), 크루는 기존 그대로
+    voice = VOICE_CHAR if ch == "ai" else VOICE   # 실전편 캐릭터는 전용 목소리(nara), 크루는 기존 그대로
     scenes = spec["scenes"]
 
     durs = []
