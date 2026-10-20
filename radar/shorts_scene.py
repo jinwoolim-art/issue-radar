@@ -357,7 +357,7 @@ window.render = (t) => {
       lvl = VOICEENV[i][1];
     }
     glow.style.opacity = Math.min(0.85, 0.12 + lvl * 0.68);
-    glow.style.transform = `scale(${1 + lvl * 0.32})`;
+    glow.style.transform = `scale(${1 + lvl * 0.6})`;
   }
 };
 })();"""
