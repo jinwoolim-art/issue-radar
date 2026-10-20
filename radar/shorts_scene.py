@@ -143,9 +143,10 @@ body{width:1080px;height:1920px;background:var(--bg);color:var(--text);overflow:
 .srcnote{position:absolute;left:52px;bottom:98px;right:140px;font-size:22px;color:var(--faint);line-height:1.4;opacity:0}
 
 /* avatar — 실전편 캐릭터(립싱크), AI 채널 전용 */
-.avatar{position:absolute;right:46px;bottom:68px;width:116px;height:116px;border-radius:50%;overflow:hidden;
- border:3px solid var(--accent);box-shadow:0 10px 26px rgba(0,0,0,.45);opacity:0}
-.avatar .mface{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
+.avatar{position:absolute;right:50px;bottom:84px;width:270px;height:270px;border-radius:50%;overflow:hidden;
+ border:4px solid var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.5);opacity:0}
+.avatar .mface{position:absolute;top:50%;left:50%;width:132%;height:132%;transform:translate(-50%,-50%);
+ object-fit:cover;opacity:0}
 
 /* 카드 질감 — ai: frosted glass / crew: 뉴모닉 입체 눌림. 카드류 요소는 전부 .surf를 덧붙인다 */
 body.theme-ai .surf{background:var(--card);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);
