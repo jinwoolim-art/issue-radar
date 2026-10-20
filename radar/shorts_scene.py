@@ -150,7 +150,7 @@ body{width:1080px;height:1920px;background:var(--bg);color:var(--text);overflow:
 .avatarGroup .logo{font-size:38px;font-weight:900;letter-spacing:.01em;background:var(--badge-grad);
  -webkit-background-clip:text;background-clip:text;color:transparent}
 .avatarGroup .picwrap{position:relative;width:180px;height:180px;flex-shrink:0}
-.avatarGroup .glow{position:absolute;inset:-16px;border-radius:50%;filter:blur(8px);
+.avatarGroup .glow{position:absolute;inset:-36px;border-radius:50%;filter:blur(15px);
  background:radial-gradient(circle,var(--accent) 0%,transparent 70%);opacity:0}
 .avatarGroup .pic{position:absolute;inset:0;width:180px;height:180px;border-radius:50%;overflow:hidden;
  border:4px solid var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.5)}
@@ -356,8 +356,8 @@ window.render = (t) => {
       }
       lvl = VOICEENV[i][1];
     }
-    glow.style.opacity = Math.min(1, lvl * 0.6);
-    glow.style.transform = `scale(${1 + lvl * 0.22})`;
+    glow.style.opacity = Math.min(0.85, 0.12 + lvl * 0.68);
+    glow.style.transform = `scale(${1 + lvl * 0.32})`;
   }
 };
 })();"""
