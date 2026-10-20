@@ -50,6 +50,7 @@ import json
 import math
 import re
 import subprocess
+import wave
 from pathlib import Path
 
 from .shorts import OUT, ROOT, W, H, _run
@@ -58,6 +59,11 @@ from .shorts_anim import SR, VOICE, _clova, _fmt, _icon
 FPS = 30
 TAIL = 0.45
 BRAND = {"ai": ("삐빅 AI", "@bbibik_ai"), "crew": ("삐빅 크루", "@bbibik_crew")}
+
+# 실전편 전용 캐릭터(2026-10-20) — "삐빅이가 성장했다" 컨셉. AI 채널에만 등장, 크루는 기존 배지 유지.
+# 목소리도 실전편 전용(매일 메인 ndain은 그대로 둠).
+AVATAR = {"closed": "data/avatar/mouth_closed.png", "smile": "data/avatar/mouth_smile.png", "open": "data/avatar/mouth_open.png"}
+VOICE_CHAR = {"speaker": "nyejin", "speed": "-2"}
 
 # 채널별 비주얼 테마 토큰 (2026-10-20 확정) — 레이아웃은 공통, 색·카드 질감만 여기서 갈라짐
 THEME = {
@@ -135,6 +141,11 @@ body{width:1080px;height:1920px;background:var(--bg);color:var(--text);overflow:
 .badge{position:absolute;right:52px;bottom:80px;width:64px;height:64px;border-radius:50%;background:var(--badge-grad);
  display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff;opacity:0}
 .srcnote{position:absolute;left:52px;bottom:98px;right:140px;font-size:22px;color:var(--faint);line-height:1.4;opacity:0}
+
+/* avatar — 실전편 캐릭터(립싱크), AI 채널 전용 */
+.avatar{position:absolute;right:46px;bottom:68px;width:116px;height:116px;border-radius:50%;overflow:hidden;
+ border:3px solid var(--accent);box-shadow:0 10px 26px rgba(0,0,0,.45);opacity:0}
+.avatar .mface{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
 
 /* 카드 질감 — ai: frosted glass / crew: 뉴모닉 입체 눌림. 카드류 요소는 전부 .surf를 덧붙인다 */
 body.theme-ai .surf{background:var(--card);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);
@@ -261,6 +272,7 @@ body.theme-crew .surf{background:var(--card);box-shadow:-9px -9px 18px rgba(255,
 
 JS = r"""(() => {
 const SPEECH = %SPEECH%;
+const MOUTH = %MOUTH%;   // [[시각, 0|1|2], ...] 0=입다뭄 1=미소 2=입벌림 — 음량 기반으로 미리 계산됨
 const easeOut = x => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
 const easeBack = x => { x = Math.min(Math.max(x, 0), 1); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 
@@ -307,6 +319,22 @@ window.render = (t) => {
     const on = t >= parseFloat(c.dataset.from) && t < parseFloat(c.dataset.to);
     c.style.opacity = on ? (Math.floor(t * 2.6) % 2 ? 1 : 0.15) : 0;
   });
+  const av = document.querySelector('.avatar');
+  if (av && MOUTH.length) {
+    av.style.opacity = Math.max(0, Math.min(1, (t - 0.05) / 0.3));
+    av.style.transform = `translateY(${Math.sin(t * 2.1) * 2.5}px) scale(${1 + Math.sin(t * 2.1) * 0.008})`;
+    let idx = 0;
+    for (let i = 0; i < MOUTH.length; i++) { if (MOUTH[i][0] <= t) idx = i; else break; }
+    const segStart = MOUTH[idx][0], state = MOUTH[idx][1];
+    const prevState = idx > 0 ? MOUTH[idx - 1][1] : state;
+    const XFADE = 0.08;
+    const mix = Math.max(0, Math.min(1, (t - segStart) / XFADE));
+    ['closed', 'smile', 'open'].forEach((k, i) => {
+      const el = av.querySelector('.m-' + k);
+      if (!el) return;
+      el.style.opacity = i === state ? mix : (i === prevState ? 1 - mix : 0);
+    });
+  }
 };
 })();"""
 
@@ -314,6 +342,47 @@ window.render = (t) => {
 def _numval(s: str) -> float:
     m = re.search(r"[\d.]+", str(s).replace(",", ""))
     return float(m.group()) if m else 0.0
+
+
+def _mouth_transitions(wav_path: Path, dur: float) -> list:
+    """음량 기반 간단 립싱크 — wav 파일의 RMS 음량을 50ms 단위로 읽어 입모양 0/1/2(다뭄/미소/벌림)로
+    매핑하고, 상태가 바뀌는 시점만 [[시각, 상태], ...]로 뽑는다. 2026-10-20 — 실전편 캐릭터용."""
+    import numpy as np
+    try:
+        with wave.open(str(wav_path), "rb") as wf:
+            sr = wf.getframerate()
+            n = wf.getnframes()
+            raw = wf.readframes(n)
+            sampwidth = wf.getsampwidth()
+            channels = wf.getnchannels()
+    except Exception:
+        return [[0.0, 0]]
+    dtype = {1: np.int8, 2: np.int16, 4: np.int32}.get(sampwidth, np.int16)
+    audio = np.frombuffer(raw, dtype=dtype).astype(np.float32)
+    if channels > 1:
+        audio = audio.reshape(-1, channels).mean(axis=1)
+    if len(audio) == 0:
+        return [[0.0, 0]]
+    peak_possible = float(np.iinfo(dtype).max)
+    audio /= peak_possible
+    win = max(1, int(sr * 0.05))
+    n_win = max(1, len(audio) // win)
+    rms = np.array([np.sqrt(np.mean(audio[i * win:(i + 1) * win] ** 2) + 1e-9) for i in range(n_win)])
+    peak = float(rms.max()) or 1.0
+    norm = rms / peak
+    lo, hi = 0.18, 0.5
+    win_dur = win / sr
+    transitions = []
+    for i, v in enumerate(norm):
+        state = 0 if v < lo else (1 if v < hi else 2)
+        t = round(i * win_dur, 3)
+        if not transitions or transitions[-1][1] != state:
+            transitions.append([t, state])
+    if not transitions:
+        transitions = [[0.0, 0]]
+    if transitions[-1][0] < dur:
+        transitions.append([round(dur, 3), 0])
+    return transitions
 
 
 def _visual(v: dict, s: float, e: float) -> str:
@@ -394,7 +463,7 @@ def _visual(v: dict, s: float, e: float) -> str:
     return ""
 
 
-def _page(sc: dict, brand: tuple, speech: float) -> str:
+def _page(sc: dict, brand: tuple, speech: float, mouth: list | None = None) -> str:
     t = sc["type"]
     theme = "ai" if brand[1].endswith("ai") else "crew"
     badge_txt = "AI" if theme == "ai" else "크루"
@@ -491,12 +560,20 @@ def _page(sc: dict, brand: tuple, speech: float) -> str:
     else:
         raise ValueError(f"모르는 장면 종류: {t}")
     srcnote = f'<div class="srcnote rv" data-frac="0.08">{_fmt(sc["source"])}</div>' if sc.get("source") else ""
-    js = JS.replace("%SPEECH%", f"{max(speech, 0.01):.3f}")
+    if theme == "ai":
+        corner = ('<div class="avatar">'
+                  f'<img class="mface m-closed" src="{_img(AVATAR["closed"])}">'
+                  f'<img class="mface m-smile" src="{_img(AVATAR["smile"])}">'
+                  f'<img class="mface m-open" src="{_img(AVATAR["open"])}">'
+                  '</div>')
+    else:
+        corner = f'<div class="badge rv" data-frac="0.1">{badge_txt}</div>'
+    js = JS.replace("%SPEECH%", f"{max(speech, 0.01):.3f}").replace("%MOUTH%", json.dumps(mouth or [[0.0, 0]]))
     theme_css = _theme_css(theme)
     blobs = _blobs(theme)
     return (f"<html><head><meta charset='utf-8'><style>{theme_css}{CSS}</style></head>"
             f"<body class='theme-{theme}'>{blobs}{body}{srcnote}"
-            f'<div class="badge rv" data-frac="0.1">{badge_txt}</div><script>{js}</script></body></html>')
+            f'{corner}<script>{js}</script></body></html>')
 
 
 def render(spec_path: str) -> Path:
@@ -504,7 +581,9 @@ def render(spec_path: str) -> Path:
     name = Path(spec_path).stem + "-scene"
     work = OUT / name
     work.mkdir(parents=True, exist_ok=True)
-    brand = BRAND.get(spec.get("ch", "ai"), BRAND["ai"])
+    ch = spec.get("ch", "ai")
+    brand = BRAND.get(ch, BRAND["ai"])
+    voice = VOICE_CHAR if ch == "ai" else VOICE   # 실전편 캐릭터는 전용 목소리(nyejin), 크루는 기존 그대로
     scenes = spec["scenes"]
 
     durs = []
@@ -516,7 +595,7 @@ def render(spec_path: str) -> Path:
             _run(["ffmpeg", "-y", "-f", "lavfi", "-i", f"anullsrc=r={SR}:cl=mono", "-t", "0.05", str(raw)])
             speech = 0.0
         else:
-            if not _clova(text, VOICE["speaker"], VOICE["speed"], raw):
+            if not _clova(text, voice["speaker"], voice["speed"], raw):
                 raise RuntimeError("클로바 키 없음 — .env 확인")
             trim = work / f"s{i}.voice.wav"
             _run(["ffmpeg", "-y", "-i", str(raw), "-af", "silenceremove=start_periods=1:start_threshold=-50dB,areverse,"
@@ -525,7 +604,8 @@ def render(spec_path: str) -> Path:
             speech = float(_run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(raw)]))
         hold_min = sc.get("hold", 0.0)
         dur = max(speech + TAIL, hold_min if not text else speech + TAIL)
-        durs.append((raw, speech, dur))
+        mouth = _mouth_transitions(raw, dur) if ch == "ai" else None
+        durs.append((raw, speech, dur, mouth))
 
     from playwright.sync_api import sync_playwright
     parts = []
@@ -533,8 +613,8 @@ def render(spec_path: str) -> Path:
         b = p.chromium.launch()
         pg = b.new_page(viewport={"width": W, "height": H})
         for i, sc in enumerate(scenes):
-            raw, speech, dur = durs[i]
-            pg.set_content(_page(sc, brand, speech if speech > 0 else dur))
+            raw, speech, dur, mouth = durs[i]
+            pg.set_content(_page(sc, brand, speech if speech > 0 else dur, mouth))
             seg = work / f"s{i}.mp4"
             enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-i", "-",
                                     "-i", str(raw), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
