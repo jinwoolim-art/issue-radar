@@ -142,9 +142,12 @@ body{width:1080px;height:1920px;background:var(--bg);color:var(--text);overflow:
  display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff;opacity:0}
 .srcnote{position:absolute;left:52px;bottom:98px;right:140px;font-size:22px;color:var(--faint);line-height:1.4;opacity:0}
 
-/* avatar — 실전편 캐릭터(립싱크), AI 채널 전용 */
-.avatar{position:absolute;right:50px;bottom:84px;width:270px;height:270px;border-radius:50%;overflow:hidden;
- border:4px solid var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.5);opacity:0}
+/* avatar — 실전편 캐릭터(립싱크), AI 채널 전용.
+   흔들림(transform)은 바깥 래퍼에, 원형 클리핑은 안쪽 mask에 따로 — 같은 요소에 두면
+   Chromium이 프레임별 스크린샷에서 사각형 그림자/테두리를 흘리는 버그가 있었음(2026-10-20). */
+.avatar{position:absolute;right:50px;bottom:84px;width:270px;height:270px;opacity:0}
+.avatar .mask{position:absolute;inset:0;border-radius:50%;overflow:hidden;
+ border:4px solid var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.5)}
 .avatar .mface{position:absolute;top:50%;left:50%;width:132%;height:132%;transform:translate(-50%,-50%);
  object-fit:cover;opacity:0}
 
@@ -346,8 +349,10 @@ def _numval(s: str) -> float:
 
 
 def _mouth_transitions(wav_path: Path, dur: float) -> list:
-    """음량 기반 간단 립싱크 — wav 파일의 RMS 음량을 50ms 단위로 읽어 입모양 0/1/2(다뭄/미소/벌림)로
-    매핑하고, 상태가 바뀌는 시점만 [[시각, 상태], ...]로 뽑는다. 2026-10-20 — 실전편 캐릭터용."""
+    """음량 기반 간단 립싱크 — wav 파일의 RMS 음량을 120ms 단위로 읽어 입모양 0/1/2(다뭄/미소/벌림)로
+    매핑하고, 상태가 바뀌는 시점만 [[시각, 상태], ...]로 뽑는다. 2026-10-20 — 실전편 캐릭터용.
+    ⚠️ 2026-10-20 탐님 피드백: 처음엔 50ms 단위라 0.1~0.2초마다 전환돼서 "정신없이 깜빡거림" —
+    윈도우를 120ms로 늘리고, 1칸짜리 스파이크 제거 + 최소 유지시간(0.22초) 병합을 추가해 진정시킴."""
     import numpy as np
     try:
         with wave.open(str(wav_path), "rb") as wf:
@@ -366,21 +371,28 @@ def _mouth_transitions(wav_path: Path, dur: float) -> list:
         return [[0.0, 0]]
     peak_possible = float(np.iinfo(dtype).max)
     audio /= peak_possible
-    win = max(1, int(sr * 0.05))
+    win = max(1, int(sr * 0.12))
     n_win = max(1, len(audio) // win)
     rms = np.array([np.sqrt(np.mean(audio[i * win:(i + 1) * win] ** 2) + 1e-9) for i in range(n_win)])
     peak = float(rms.max()) or 1.0
     norm = rms / peak
     lo, hi = 0.18, 0.5
+    states = [0 if v < lo else (1 if v < hi else 2) for v in norm]
+    for i in range(1, len(states) - 1):   # 1칸짜리 스파이크 제거
+        if states[i] != states[i - 1] and states[i] != states[i + 1] and states[i - 1] == states[i + 1]:
+            states[i] = states[i - 1]
     win_dur = win / sr
-    transitions = []
-    for i, v in enumerate(norm):
-        state = 0 if v < lo else (1 if v < hi else 2)
+    min_hold = 0.22
+    transitions = [[0.0, states[0]]] if states else [[0.0, 0]]
+    for i in range(1, len(states)):
+        if states[i] == transitions[-1][1]:
+            continue
         t = round(i * win_dur, 3)
-        if not transitions or transitions[-1][1] != state:
-            transitions.append([t, state])
-    if not transitions:
-        transitions = [[0.0, 0]]
+        if t - transitions[-1][0] < min_hold and len(transitions) > 1:
+            transitions.pop()   # 직전 전환이 너무 짧게 유지됐으면 취소하고 그 앞 상태로 돌아감
+            if transitions[-1][1] == states[i]:
+                continue
+        transitions.append([t, states[i]])
     if transitions[-1][0] < dur:
         transitions.append([round(dur, 3), 0])
     return transitions
@@ -562,11 +574,11 @@ def _page(sc: dict, brand: tuple, speech: float, mouth: list | None = None) -> s
         raise ValueError(f"모르는 장면 종류: {t}")
     srcnote = f'<div class="srcnote rv" data-frac="0.08">{_fmt(sc["source"])}</div>' if sc.get("source") else ""
     if theme == "ai":
-        corner = ('<div class="avatar">'
+        corner = ('<div class="avatar"><div class="mask">'
                   f'<img class="mface m-closed" src="{_img(AVATAR["closed"])}">'
                   f'<img class="mface m-smile" src="{_img(AVATAR["smile"])}">'
                   f'<img class="mface m-open" src="{_img(AVATAR["open"])}">'
-                  '</div>')
+                  '</div></div>')
     else:
         corner = f'<div class="badge rv" data-frac="0.1">{badge_txt}</div>'
     js = JS.replace("%SPEECH%", f"{max(speech, 0.01):.3f}").replace("%MOUTH%", json.dumps(mouth or [[0.0, 0]]))
