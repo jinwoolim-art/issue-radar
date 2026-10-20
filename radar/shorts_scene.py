@@ -50,6 +50,7 @@ import json
 import math
 import re
 import subprocess
+import wave
 from pathlib import Path
 
 from .shorts import OUT, ROOT, W, H, _run
@@ -142,14 +143,22 @@ body{width:1080px;height:1920px;background:var(--bg);color:var(--text);overflow:
  display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff;opacity:0}
 .srcnote{position:absolute;left:52px;bottom:98px;right:140px;font-size:22px;color:var(--faint);line-height:1.4;opacity:0}
 
-/* avatar — 실전편 캐릭터, AI 채널 전용. 2026-10-20 탐님 피드백: 립싱크·흔들림이 정신없고
-   시선을 뺏는다 — 전부 걷어내고 정지 사진 한 장 + "BBAI" 로고 텍스트로 단순화. */
+/* avatar — 실전편 캐릭터, AI 채널 전용. 2026-10-20 탐님 피드백: 립싱크·흔들림은 정신없어서
+   걷어내고 정지 사진 + "BBAI" 로고로 단순화했다가, 거슬리지 않는 장식 모션(테두리 회전 하이라이트·
+   반딧불이 파티클·음성 연동 은은한 글로우)은 다시 추가 — 전환 시 사라짐 없이 항상 떠 있음. */
 .avatarGroup{position:absolute;right:50px;bottom:84px;display:flex;align-items:center;gap:16px}
 .avatarGroup .logo{font-size:38px;font-weight:900;letter-spacing:.01em;background:var(--badge-grad);
  -webkit-background-clip:text;background-clip:text;color:transparent}
-.avatarGroup .pic{width:180px;height:180px;border-radius:50%;overflow:hidden;flex-shrink:0;
+.avatarGroup .picwrap{position:relative;width:180px;height:180px;flex-shrink:0}
+.avatarGroup .glow{position:absolute;inset:-16px;border-radius:50%;filter:blur(8px);
+ background:radial-gradient(circle,var(--accent) 0%,transparent 70%);opacity:0}
+.avatarGroup .pic{position:absolute;inset:0;width:180px;height:180px;border-radius:50%;overflow:hidden;
  border:4px solid var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.5)}
 .avatarGroup .pic img{width:132%;height:132%;object-fit:cover;position:relative;left:-16%;top:-16%}
+.avatarGroup .ringhl{position:absolute;left:50%;top:50%;width:196px;height:196px;margin:-98px 0 0 -98px;
+ pointer-events:none}
+.avatarGroup .spark{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;
+ background:radial-gradient(circle,#fff 0%,var(--accent2) 55%,transparent 75%);pointer-events:none;opacity:0}
 
 /* 카드 질감 — ai: frosted glass / crew: 뉴모닉 입체 눌림. 카드류 요소는 전부 .surf를 덧붙인다 */
 body.theme-ai .surf{background:var(--card);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);
@@ -276,6 +285,7 @@ body.theme-crew .surf{background:var(--card);box-shadow:-9px -9px 18px rgba(255,
 
 JS = r"""(() => {
 const SPEECH = %SPEECH%;
+const VOICEENV = %VOICEENV%;   // [[시각, 0~1 음량], ...] — 캐릭터 글로우 파동용, 2026-10-20
 const easeOut = x => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
 const easeBack = x => { x = Math.min(Math.max(x, 0), 1); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 
@@ -322,8 +332,71 @@ window.render = (t) => {
     const on = t >= parseFloat(c.dataset.from) && t < parseFloat(c.dataset.to);
     c.style.opacity = on ? (Math.floor(t * 2.6) % 2 ? 1 : 0.15) : 0;
   });
+  // 캐릭터 장식 모션 — 테두리 회전 하이라이트 + 반딧불이 파티클(루프) + 음성 연동 글로우
+  const ring = document.querySelector('.ringhl');
+  if (ring) ring.style.transform = `rotate(${(t * 55) % 360}deg)`;
+  document.querySelectorAll('.spark').forEach(sp => {
+    const ang = parseFloat(sp.dataset.ang) * Math.PI / 180, r = parseFloat(sp.dataset.r);
+    const sp_ = parseFloat(sp.dataset.speed), ph = parseFloat(sp.dataset.phase);
+    const bob = Math.sin(t * sp_ + ph) * 16, drift = Math.cos(t * sp_ * 0.6 + ph) * 12;
+    const x = Math.cos(ang) * r + drift, y = Math.sin(ang) * r + bob;
+    sp.style.transform = `translate(${x - 2.5}px, ${y - 2.5}px)`;
+    const tw = (Math.sin(t * (1.1 + sp_) + ph * 2) + 1) / 2;
+    sp.style.opacity = Math.max(0, tw - 0.35) * 1.5;
+  });
+  const glow = document.querySelector('.glow');
+  if (glow && VOICEENV.length) {
+    let lvl = 0;
+    for (let i = 0; i < VOICEENV.length; i++) {
+      if (VOICEENV[i][0] > t) {
+        const a = VOICEENV[Math.max(0, i - 1)], b = VOICEENV[i];
+        const q = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 0;
+        lvl = a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, q));
+        break;
+      }
+      lvl = VOICEENV[i][1];
+    }
+    glow.style.opacity = Math.min(1, lvl * 0.6);
+    glow.style.transform = `scale(${1 + lvl * 0.22})`;
+  }
 };
 })();"""
+
+
+def _voice_envelope(wav_path: Path, dur: float) -> list:
+    """캐릭터 글로우 파동용 — wav의 RMS 음량을 100ms 단위로 0~1 정규화해 [[시각, 레벨], ...]로 반환.
+    2026-10-20, 탐님 요청: "보이스에 따라 파장이 생기면 좋을듯함 연하게" — 입모양 전환과 달리
+    상태값이 아니라 연속값이라 JS에서 보간해 은은하게(글로우 투명도·크기) 쓴다."""
+    import numpy as np
+    try:
+        with wave.open(str(wav_path), "rb") as wf:
+            sr = wf.getframerate()
+            n = wf.getnframes()
+            raw = wf.readframes(n)
+            sampwidth = wf.getsampwidth()
+            channels = wf.getnchannels()
+    except Exception:
+        return []
+    dtype = {1: np.int8, 2: np.int16, 4: np.int32}.get(sampwidth, np.int16)
+    audio = np.frombuffer(raw, dtype=dtype).astype(np.float32)
+    if channels > 1:
+        audio = audio.reshape(-1, channels).mean(axis=1)
+    if len(audio) == 0:
+        return []
+    audio /= float(np.iinfo(dtype).max)
+    win = max(1, int(sr * 0.1))
+    n_win = max(1, len(audio) // win)
+    rms = np.array([np.sqrt(np.mean(audio[i * win:(i + 1) * win] ** 2) + 1e-9) for i in range(n_win)])
+    peak = float(rms.max()) or 1.0
+    norm = np.clip(rms / peak, 0, 1)
+    if len(norm) >= 3:   # 3칸 이동평균으로 더 "연하게"
+        smoothed = norm.copy()
+        smoothed[1:-1] = (norm[:-2] + norm[1:-1] + norm[2:]) / 3
+        norm = smoothed
+    win_dur = win / sr
+    env = [[round(i * win_dur, 3), round(float(v), 3)] for i, v in enumerate(norm)]
+    env.append([round(dur, 3), 0.0])
+    return env
 
 
 def _numval(s: str) -> float:
@@ -409,7 +482,7 @@ def _visual(v: dict, s: float, e: float) -> str:
     return ""
 
 
-def _page(sc: dict, brand: tuple, speech: float) -> str:
+def _page(sc: dict, brand: tuple, speech: float, voice_env: list | None = None) -> str:
     t = sc["type"]
     theme = "ai" if brand[1].endswith("ai") else "crew"
     badge_txt = "AI" if theme == "ai" else "크루"
@@ -507,11 +580,22 @@ def _page(sc: dict, brand: tuple, speech: float) -> str:
         raise ValueError(f"모르는 장면 종류: {t}")
     srcnote = f'<div class="srcnote rv" data-frac="0.08">{_fmt(sc["source"])}</div>' if sc.get("source") else ""
     if theme == "ai":
-        corner = (f'<div class="avatarGroup rv" data-frac="0.1"><div class="logo">BBAI</div>'
-                  f'<div class="pic"><img src="{_img(AVATAR["open"])}"></div></div>')
+        sparks = "".join(
+            f'<span class="spark" style="width:{3 + i % 3 * 2}px;height:{3 + i % 3 * 2}px" '
+            f'data-ang="{i * 60 + 18}" data-r="{76 + (i % 3) * 18}" data-speed="{0.55 + (i % 4) * 0.13:.2f}" '
+            f'data-phase="{i * 1.13:.2f}"></span>'
+            for i in range(6))
+        corner = (f'<div class="avatarGroup"><div class="logo">BBAI</div>'
+                  f'<div class="picwrap">'
+                  f'<div class="glow"></div>'
+                  f'<div class="pic"><img src="{_img(AVATAR["open"])}"></div>'
+                  f'<svg class="ringhl" viewBox="0 0 196 196"><circle cx="98" cy="98" r="90" fill="none" '
+                  f'stroke="var(--accent2)" stroke-width="3" stroke-linecap="round" stroke-dasharray="70 495"/></svg>'
+                  f'{sparks}'
+                  f'</div></div>')
     else:
         corner = f'<div class="badge rv" data-frac="0.1">{badge_txt}</div>'
-    js = JS.replace("%SPEECH%", f"{max(speech, 0.01):.3f}")
+    js = JS.replace("%SPEECH%", f"{max(speech, 0.01):.3f}").replace("%VOICEENV%", json.dumps(voice_env or []))
     theme_css = _theme_css(theme)
     blobs = _blobs(theme)
     return (f"<html><head><meta charset='utf-8'><style>{theme_css}{CSS}</style></head>"
@@ -547,7 +631,8 @@ def render(spec_path: str) -> Path:
             speech = float(_run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(raw)]))
         hold_min = sc.get("hold", 0.0)
         dur = max(speech + TAIL, hold_min if not text else speech + TAIL)
-        durs.append((raw, speech, dur))
+        env = _voice_envelope(raw, speech if speech > 0 else dur) if ch == "ai" else None
+        durs.append((raw, speech, dur, env))
 
     from playwright.sync_api import sync_playwright
     parts = []
@@ -555,8 +640,8 @@ def render(spec_path: str) -> Path:
         b = p.chromium.launch()
         pg = b.new_page(viewport={"width": W, "height": H})
         for i, sc in enumerate(scenes):
-            raw, speech, dur = durs[i]
-            pg.set_content(_page(sc, brand, speech if speech > 0 else dur))
+            raw, speech, dur, env = durs[i]
+            pg.set_content(_page(sc, brand, speech if speech > 0 else dur, env))
             seg = work / f"s{i}.mp4"
             enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-i", "-",
                                     "-i", str(raw), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
