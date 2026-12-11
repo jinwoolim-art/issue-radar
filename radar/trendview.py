@@ -141,22 +141,22 @@ def write() -> Path:
         g = r.get("gt") or {}
         top = r["yt"]["top"][0] if r["yt"]["top"] else None
         table.append(f'''<tr><td><b>{e(r["name"])}</b><div class="muted">{"★" * r["star"]}</div></td>
-<td><div class="bar"><span style="width:{r["demand"]}%"></span></div><span class="v">{r["demand"]}</span></td>
-<td><span class="verdict v{_vclass(r["star"], r["demand"], cut)}">{_verdict(r["star"], r["demand"], cut)}</span></td>
-<td class="n">{r["yt"]["videos_7d"]}</td><td class="n">{_num(r["yt"]["views_per_video"])}</td>
-<td class="n">{_num(r["yt"]["comments_sum"])}</td>
-<td>{_spark([v for _, v in g.get("series", [])])}<div class="muted">관심도 {g.get("level", "-")} {_change(g.get("change"))}</div></td>
-<td class="n">{r["media"]}</td><td>{_spark(hist[r["name"]])}</td>
-<td class="small">{f'<a href="https://www.youtube.com/watch?v={e(top["id"])}" target="_blank" rel="noopener">{e(top["title"][:42])}</a><div class="muted">{e(top["channel"])} · {_num(top["views"])}회</div>' if top else "-"}</td></tr>''')
+<td data-l="반응 지수"><div class="bar"><span style="width:{r["demand"]}%"></span></div><span class="v">{r["demand"]}</span></td>
+<td data-l="판정"><span class="verdict v{_vclass(r["star"], r["demand"], cut)}">{_verdict(r["star"], r["demand"], cut)}</span></td>
+<td class="n" data-l="유튜브 영상(7일)">{r["yt"]["videos_7d"]}</td><td class="n" data-l="영상당 평균 조회">{_num(r["yt"]["views_per_video"])}</td>
+<td class="n" data-l="댓글">{_num(r["yt"]["comments_sum"])}</td>
+<td data-l="검색 관심도">{_spark([v for _, v in g.get("series", [])])}<div class="muted">관심도 {g.get("level", "-")} {_change(g.get("change"))}</div></td>
+<td class="n" data-l="업계 언급(24h)">{r["media"]}</td><td data-l="반응 추이">{_spark(hist[r["name"]])}</td>
+<td class="small" data-l="가장 많이 본 영상">{f'<a href="https://www.youtube.com/watch?v={e(top["id"])}" target="_blank" rel="noopener">{e(top["title"][:42])}</a><div class="muted">{e(top["channel"])} · {_num(top["views"])}회</div>' if top else "-"}</td></tr>''')
 
     vids = {}
     for r in rows:
         for v in r["yt"]["top"]:
             vids.setdefault(v["id"], {**v, "kw": r["name"]})
     vtable = "".join(
-        f'<tr><td class="n">{_num(v["views"])}</td><td><a href="https://www.youtube.com/watch?v={e(v["id"])}" target="_blank" rel="noopener">{e(v["title"])}</a>'
+        f'<tr><td class="n" data-l="조회">{_num(v["views"])}</td><td data-l="영상"><a href="https://www.youtube.com/watch?v={e(v["id"])}" target="_blank" rel="noopener">{e(v["title"])}</a>'
         f'<div class="muted">{e(v["channel"])} · {e(v["date"])}{" · 쇼츠" if v.get("shorts") else ""}</div></td>'
-        f'<td class="n">{v["comments"]:,}</td><td class="small">{e(v["kw"])}</td></tr>'
+        f'<td class="n" data-l="댓글">{v["comments"]:,}</td><td class="small" data-l="키워드">{e(v["kw"])}</td></tr>'
         for v in sorted(vids.values(), key=lambda v: -v["views"])[:20])
 
     words = "".join(f'<span class="chip">{e(t)} <b>{n}</b></span>' for t, n in today["rising_terms"][:30])
@@ -208,7 +208,7 @@ PAGE = """<!doctype html><html lang="ko"><head><meta charset="utf-8">
 .tile .muted{font-size:12px}.big{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
 .card{background:var(--card);border-radius:12px;padding:16px 18px;margin-top:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .card h2{font-size:16px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
-.num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:var(--accent);color:#fff;font-size:13px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:var(--accent);color:#fff;font-size:13px;flex:0 0 24px}
 .desc{color:var(--muted);font-size:12px;margin-bottom:10px}
 .muted{color:var(--muted);font-size:12px}.small{font-size:12px}a{color:inherit}a:hover{color:var(--accent)}
 .quadwrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:start}
@@ -240,13 +240,22 @@ details summary{cursor:pointer;color:var(--muted);font-size:12px}
 @media (max-width:700px){.top{padding:14px 0 54px}.top h1{font-size:19px}
  .tiles{grid-template-columns:repeat(3,1fr);gap:6px}.tile{padding:8px 9px}.tile .muted{font-size:10.5px}.big{font-size:15px}
  .card{padding:14px 12px;border-radius:10px}.quadsvg{overflow-x:auto;-webkit-overflow-scrolling:touch}.quad{min-width:620px}
- .detail{position:static;min-height:0}.gen{grid-template-columns:1fr}}
+ .detail{position:static;min-height:0}.gen{grid-template-columns:1fr}
+ html,body{overflow-x:hidden;overscroll-behavior-x:none}.scroll{overflow-x:visible}table{min-width:0}
+ thead{display:none}table,tbody,tr,td{display:block;width:100%;box-sizing:border-box}
+ tr{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--card)}
+ td{border:0;padding:5px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;text-align:right;overflow-wrap:anywhere}
+ td::before{content:attr(data-l);color:var(--muted);font-size:12px;text-align:left;flex:0 0 96px}
+ td:first-child{display:block;text-align:left;font-size:15px}td:first-child::before{display:none}
+ .morew{display:flex;gap:8px;margin:12px 0 4px}.morew .moreb{flex:1;margin:0}.moreb.fold{flex:0 0 28%}.moreb{display:block;width:100%;margin:12px 0 4px;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--chip);color:var(--fg);font-size:14px;font-weight:700}
+ .acc h2{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:36px}.acc h2::after{content:'▾';margin-left:auto;color:var(--muted)}.acc.closed h2::after{content:'▸'}.acc.closed>*:not(h2){display:none!important}.acc.closed h2{margin-bottom:0}
+ td .bar{max-width:120px}.quadsvg{overflow-x:visible}.quad{min-width:0;width:100%;height:auto}.quad text{font-size:17px}}
 </style></head><body>
 <header class="top"><div class="in"><h1>트렌드 계기판</h1><div class="sub">기준 __AT__ · 매일 아침 08:30 갱신 · "탐님 관심" vs "시청자 반응"</div></div></header>
 <div class="wrap"><div class="tiles">__TILES__</div>
 
 <section class="card"><h2><span class="num">1</span>관심 vs 반응 — 무엇을 만들까</h2>
-<div class="desc">가로 = 탐님 관심(★), 세로 = 시청자 반응 지수. 가로선 = 오늘 키워드들의 반응 중간값(__CUT__). 점이나 이름을 누르면(PC는 마우스를 올리면) 옆에 숫자가 나옵니다. 휴대폰은 그래프를 옆으로 밀어 보세요.</div>
+<div class="desc">가로 = 탐님 관심(★), 세로 = 시청자 반응 지수. 가로선 = 오늘 키워드들의 반응 중간값(__CUT__). 점이나 이름을 누르면(PC는 마우스를 올리면) 옆에 숫자가 나옵니다.</div>
 __QUAD__
 <details><summary>반응 지수는 어떻게 계산하나</summary><div class="small">
 0~100. <b>유튜브 영상당 평균 조회</b>(최근 7일, 한국) 50점 + <b>댓글 수</b> 20점 + <b>구글 검색 관심도 변화</b>(최근 7일 vs 이전 7일) 30점.
@@ -259,8 +268,8 @@ __QUAD__
 <section class="card"><h2><span class="num">3</span>유튜브 인기 영상 — 시청자가 실제로 본 것 (최근 7일)</h2>
 <div class="scroll"><table><thead><tr><th>조회</th><th>영상</th><th>댓글</th><th>키워드</th></tr></thead><tbody>__VIDS__</tbody></table></div></section>
 
-<section class="card"><h2><span class="num">4</span>🆕 새로 등장한 단어</h2><div>__NEW__</div>
-<h2 style="margin-top:14px"><span class="num">5</span>지난 24시간 많이 나온 단어</h2><div>__WORDS__</div></section>
+<section class="card"><h2><span class="num">4</span>🆕 새로 등장한 단어</h2><div>__NEW__</div></section>
+<section class="card"><h2><span class="num">5</span>지난 24시간 많이 나온 단어</h2><div>__WORDS__</div></section>
 <script>
 const panel=document.getElementById('detail');
 function show(g){document.querySelectorAll('.dot.sel').forEach(x=>x.classList.remove('sel'));g.classList.add('sel');
@@ -271,4 +280,31 @@ document.querySelectorAll('.dot').forEach(g=>{g.addEventListener('mouseenter',()
 <section class="card"><h2><span class="num">6</span>전체 트렌드 흐름 <span class="muted">(AI 무관 · 참고용)</span></h2>
 <div class="gen">__GENERAL__</div></section>
 <p class="muted" style="margin-top:28px">출처: 유튜브 Data API(공식) · 구글 트렌드(한국) · 틱톡 크리에이티브 센터(비로그인 공개 화면) · 레이더 수집 37곳(RSS·공식 블로그·커뮤니티). 업계 언급은 "우리가 지켜보는 곳 안에서의 숫자"이며 전국 검색량이 아님.</p>
-</div></body></html>"""
+</div><script>
+(function(){
+ if(innerWidth>700)return;
+ function lim(items,n,anchor,step){
+  if(items.length<=n)return;
+  items.forEach(function(e,i){if(i>=n)e.style.display='none'});
+  var shown=n,w=document.createElement('div');w.className='morew';
+  var more=document.createElement('button'),fold=document.createElement('button');
+  more.className='moreb';fold.className='moreb fold';fold.textContent='접기';
+  function upd(){
+   more.textContent='더 보기 ('+(items.length-shown)+'개 남음)';
+   more.style.display=shown>=items.length?'none':'';fold.style.display=shown>n?'':'none'}
+  more.onclick=function(){var to=Math.min(items.length,shown+step);for(var i=shown;i<to;i++)items[i].style.display='';shown=to;upd()};
+  fold.onclick=function(){for(var i=n;i<items.length;i++)items[i].style.display='none';shown=n;upd();
+   var top=(anchor.previousElementSibling||anchor).getBoundingClientRect().top+scrollY-70;scrollTo({top:Math.max(0,top)})};
+  w.appendChild(more);w.appendChild(fold);anchor.after(w);upd()}
+ document.querySelectorAll('table').forEach(function(t){lim(Array.prototype.slice.call(t.tBodies[0].rows),5,t.closest('.scroll')||t,5)});
+ var seen=[];document.querySelectorAll('.chip').forEach(function(c){if(seen.indexOf(c.parentNode)<0)seen.push(c.parentNode)});
+ seen.forEach(function(pn){lim(Array.prototype.slice.call(pn.querySelectorAll(':scope > .chip')),10,pn,10)});
+ document.querySelectorAll('.gcol ol').forEach(function(o){lim(Array.prototype.slice.call(o.children),5,o,5)});
+ var secs=Array.prototype.slice.call(document.querySelectorAll('section.card'));
+ secs.forEach(function(sec,i){
+  sec.classList.add('acc');if(i>0)sec.classList.add('closed');
+  var h=sec.querySelector('h2');if(!h)return;h.setAttribute('role','button');h.setAttribute('tabindex','0');
+  function tog(){var wasClosed=sec.classList.contains('closed');secs.forEach(function(o){o.classList.add('closed')});if(wasClosed){sec.classList.remove('closed');setTimeout(function(){scrollTo({top:Math.max(0,sec.getBoundingClientRect().top+scrollY-12)})},30)}}
+  h.onclick=tog;h.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();tog()}}});
+})();
+</script></body></html>"""

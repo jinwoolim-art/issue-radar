@@ -1,0 +1,7 @@
+name = "p4m-issue-radar"
+compatibility_date = "2026-10-01"
+pages_build_output_dir = "out/site"
+
+[[kv_namespaces]]
+binding = "bbibik_review"
+id = "0e14fd1f051946b4be318e28d6746a74"

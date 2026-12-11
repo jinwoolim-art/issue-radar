@@ -36,9 +36,10 @@ HEAD = """<link rel="manifest" href="manifest.webmanifest" crossorigin="use-cred
 
 
 def _nav(active):
-    items = [("index.html", "📊 트렌드 계기판"), ("log.html", "🗂 수집 로그"), ("shorts.html", "🎬 샘플 영상")]
-    return '<nav class="appnav">' + "".join(
+    items = [("collect.html", "수집"), ("review.html", "소재·영상 검토"), ("schedule.html", "일정")]
+    return ('<nav class="appnav">' + "".join(
         f'<a href="{h}" class="{"on" if h == active else ""}">{t}</a>' for h, t in items) + "</nav>"
+        "<script>if(window.top!==window.self){var n=document.querySelector('.appnav');if(n)n.style.display='none'}</script>")
 
 
 def _icons():
@@ -58,11 +59,13 @@ def build() -> Path:
         if not src.exists():
             continue
         html = src.read_text(encoding="utf-8")
-        html = html.replace("</head>", HEAD + "</head>", 1).replace("<body>", "<body>" + _nav(dst), 1)
+        html = html.replace("</head>", HEAD + "</head>", 1).replace("<body>", "<body>" + _nav("collect.html"), 1)
         (SITE / dst).write_text(html, encoding="utf-8")
-    _shorts_page()
+    _assets_pages()
+    shutil.rmtree(SITE / "shorts", ignore_errors=True)               # 옛 '샘플 영상'은 발행 검토로 통합됨
+    (SITE / "shorts.html").unlink(missing_ok=True)
     (SITE / "manifest.webmanifest").write_text(json.dumps({
-        "name": "이슈 레이더 — 트렌드 계기판", "short_name": "이슈레이더", "start_url": "index.html",
+        "name": "이슈 레이더 — 트렌드 계기판", "short_name": "이슈레이더", "start_url": "collect.html",
         "display": "standalone", "background_color": "#f3f3f0", "theme_color": "#1f2a37", "lang": "ko",
         "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
                   {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
@@ -71,6 +74,15 @@ def build() -> Path:
         _icons()
     (SITE / "_headers").write_text("/*\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n", encoding="utf-8")
     return SITE
+
+
+def _assets_pages():
+    """radar/site_assets/*.html(수집·검토·일정) → site/ (상단 메뉴 삽입). 데이터(review-data.json, review/*.mp4)는 review_sync가 만든다."""
+    for name in ("collect", "review", "schedule"):
+        src = ROOT / "radar" / "site_assets" / f"{name}.html"
+        html = src.read_text(encoding="utf-8").replace("</head>", HEAD + "</head>", 1)
+        html = html.replace("<!--NAV-->", _nav(f"{name}.html"), 1)
+        (SITE / f"{name}.html").write_text(html, encoding="utf-8")
 
 
 def _shorts_page():

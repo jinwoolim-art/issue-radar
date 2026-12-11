@@ -64,7 +64,7 @@ BRAND = {"ai": ("삐빅 AI", "@bbibik_ai"), "crew": ("삐빅 크루", "@bbibik_c
 # 목소리도 실전편 전용(매일 메인 ndain은 그대로 둠). 립싱크·흔들림은 시선을 뺏는다는 피드백으로
 # 걷어내고 정지 사진 한 장("open" = 입 벌린 컷)만 로고처럼 고정 배치.
 AVATAR = {"open": "data/avatar/mouth_open.png"}
-VOICE_CHAR = {"speaker": "nara", "speed": "-2"}   # 2026-10-20 탐님 최종 선택 — "부드럽고 듣기 편함"
+VOICE_CHAR = {"speaker": "nara", "speed": "-3"}   # 2026-10-20 탐님 확정 — 랩처럼 빠르게, 결론부도 같은 속도 유지
 
 # 채널별 비주얼 테마 토큰 (2026-10-20 확정) — 레이아웃은 공통, 색·카드 질감만 여기서 갈라짐
 THEME = {
@@ -160,6 +160,39 @@ body{width:1080px;height:1920px;background:var(--bg);color:var(--text);overflow:
 .avatarGroup .spark{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;
  background:radial-gradient(circle,#fff 0%,var(--accent2) 55%,transparent 75%);pointer-events:none;opacity:0}
 
+/* 상단 바(topbar) — 2026-10-20 틱톡 UI 안전영역 분석 후 탐님과 확정한 기본 레이아웃.
+   scene에 "topbar":{"kicker","title"} 가 있을 때만 켜짐(opt-in, 기존 장면은 영향 없음).
+   아바타를 우측 하단 대신 우측 상단으로 옮기고, 우측 150px·하단 250px(틱톡 UI 자리)는 항상 비움. */
+.topbar2{position:absolute;left:50px;right:220px;top:64px}
+.topbar2 .kicker2{font-size:26px;font-weight:800;color:var(--accent2);letter-spacing:.02em;margin-bottom:10px;opacity:0}
+.topbar2 .title2{font-size:42px;font-weight:800;line-height:1.3}
+.avatarGroupTop{position:absolute;right:50px;top:64px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.avatarGroupTop .logo{font-size:24px;font-weight:900;background:var(--badge-grad);
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+.avatarGroupTop .picwrap{position:relative;width:140px;height:140px;flex-shrink:0}
+.avatarGroupTop .glow{position:absolute;inset:-28px;border-radius:50%;filter:blur(14px);
+ background:radial-gradient(circle,var(--accent) 0%,transparent 70%);opacity:0}
+.avatarGroupTop .pic{position:absolute;inset:0;width:140px;height:140px;border-radius:50%;overflow:hidden;
+ border:4px solid var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.avatarGroupTop .pic img{width:132%;height:132%;object-fit:cover;position:relative;left:-16%;top:-16%}
+.avatarGroupTop .ringhl{position:absolute;left:50%;top:50%;width:154px;height:154px;margin:-77px 0 0 -77px;pointer-events:none}
+.avatarGroupTop .spark{position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:50%;
+ background:radial-gradient(circle,#fff 0%,var(--accent2) 55%,transparent 75%);pointer-events:none;opacity:0}
+
+/* 짧은 컷 자막 — 2026-10-20 탐님 확정: 볼드 금지, 글자 길이에 맞는 박스, 고정 위치(bottom:300),
+   장면마다 흔들리지 않는 게 규칙. 문장 전체가 아니라 짧은 구 단위로 끊어서 cap 배열로 순서대로 컷 전환. */
+.cap2{position:absolute;left:50px;right:220px;bottom:300px;display:flex;justify-content:center}
+.cap2 span{background:rgba(0,0,0,.68);border-radius:16px;padding:16px 28px;font-size:32px;font-weight:500;
+ color:#fff;white-space:nowrap;opacity:0}
+
+/* 칩 그리드 — hook+specsheet 전용 보조 통계 2x2, 순차 스캔 하이라이트 + 연결선 지원 */
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:16px;position:relative}
+.chip{background:var(--card);border:2px solid var(--card-b);border-radius:22px;padding:22px 26px;opacity:0;transform:translateY(14px)}
+.chip .cv{font-size:34px;font-weight:900;color:var(--accent2)}
+.chip .cl{font-size:19px;color:var(--muted);margin-top:4px}
+.chip.active{border-color:var(--accent2);box-shadow:0 0 0 4px rgba(139,92,246,.22),0 0 26px rgba(139,92,246,.55)}
+.connectline{position:absolute;inset:0;pointer-events:none;overflow:visible}
+
 /* 카드 질감 — ai: frosted glass / crew: 뉴모닉 입체 눌림. 카드류 요소는 전부 .surf를 덧붙인다 */
 body.theme-ai .surf{background:var(--card);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);
  border:1px solid var(--card-b)}
@@ -169,7 +202,7 @@ body.theme-crew .surf{background:var(--card);box-shadow:-9px -9px 18px rgba(255,
 .evidence{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;padding-bottom:230px}
 .evidence .kicker{padding:72px 80px 0;font-size:30px;font-weight:800;letter-spacing:.04em;color:var(--accent2);opacity:0}
 .evidence .title{padding:14px 80px 0;font-size:52px;font-weight:800;line-height:1.3}
-.evidence .frame{flex:1;margin:46px 60px 0;border-radius:28px;overflow:hidden;position:relative;opacity:0;transform:scale(.96)}
+.evidence .frame{flex:1;margin:46px 60px 0;border-radius:28px;overflow:hidden;position:relative;clip-path:inset(0 100% 0 0)}
 .evidence .frame .chrome{display:flex;align-items:center;gap:9px;padding:18px 24px;background:var(--chrome);border-bottom:1px solid var(--card-b)}
 .evidence .frame .chrome .dot{width:12px;height:12px;border-radius:50%}
 .evidence .frame .chrome .dot.r{background:#ff5f57}.evidence .frame .chrome .dot.y{background:#febc2e}.evidence .frame .chrome .dot.g{background:#28c840}
@@ -178,10 +211,37 @@ body.theme-crew .surf{background:var(--card);box-shadow:-9px -9px 18px rgba(255,
 .evidence .frame .shot{position:absolute;left:0;right:0;top:0;width:100%;height:auto}
 .evidence .note{padding:34px 80px 0;font-size:28px;color:var(--muted);opacity:0}
 
+/* topbar 모드(상단 제목+아바타 레이아웃) — 2026-10-20 확정: 화면은 패닝/크롭 없이 실제 비율 그대로,
+   우측 150px·하단 250px 비움. 좌우 트리밍 금지 피드백 이후 기본값. */
+.evidence.topbar-mode{display:block;padding-bottom:0}
+.evidence.topbar-mode .frame{position:absolute;left:50px;right:220px;top:250px;margin:0;flex:none;height:auto}
+.evidence.topbar-mode .frame .shot-wrap{position:static;overflow:visible}
+.evidence.topbar-mode .frame .shot{position:static;width:100%;height:auto}
+.evidence.topbar-mode .note{display:none}
+.restlist{position:absolute;left:50px;right:220px;top:0}
+.restlist .rl-lbl{font-size:22px;font-weight:800;color:var(--faint);letter-spacing:.04em;margin-bottom:6px;opacity:0}
+.restlist .rl-row{display:flex;align-items:center;gap:18px;padding:15px 0;border-bottom:1px solid var(--card-b);opacity:0;transform:translateY(10px)}
+.restlist .rl-row .rk{font-size:26px;font-weight:900;color:var(--accent2);width:42px;flex-shrink:0}
+.restlist .rl-row .nm{flex:1;font-size:26px;font-weight:700}
+.restlist .rl-row .tk{font-size:24px;color:var(--muted);font-variant-numeric:tabular-nums}
+
 /* hook */
 .hook{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:64px;padding:0 90px}
 .hook .t{font-size:104px;font-weight:800;line-height:1.3;letter-spacing:-.01em}
 .hook.has-v .t{font-size:80px}
+
+/* specsheet 배경 — "가짜 복잡함 금지" 교훈 이후 패턴(2026-10-20 Design Canvas P2c):
+   evidence 장면과 같은 실측 수치를 빽빽한 스펙시트로 흐리게 깔고, 그 위에 선명한 메시지를 그라데이션으로 띄움.
+   ai 채널 전용(어두운 배경 전제). specsheet 필드가 있는 hook에서만 쓰임 — 숫자는 반드시 다른 장면에서 검증된 값만. */
+.hook.has-spec{padding:0}
+.specbg{position:absolute;left:90px;right:90px;top:180px;opacity:.5}
+.specbg .lbl{font-size:24px;font-weight:800;color:var(--faint);letter-spacing:.07em;margin-bottom:20px}
+.specbg .sp{display:flex;justify-content:space-between;align-items:baseline;padding:19px 0;border-bottom:1px solid var(--card-b)}
+.specbg .sp .k{font-size:26px;color:var(--faint);letter-spacing:.01em}
+.specbg .sp .v{font-size:29px;color:var(--accent2);font-weight:800;font-variant-numeric:tabular-nums}
+.fgmask{position:relative;display:flex;flex-direction:column;gap:44px;padding:70px 90px 300px;
+ background:linear-gradient(180deg,rgba(7,6,11,0) 0%,rgba(7,6,11,.88) 15%,rgba(7,6,11,.97) 50%,rgba(7,6,11,.88) 85%,rgba(7,6,11,0) 100%)}
+.fgmask .t{font-size:72px;font-weight:800;line-height:1.3;letter-spacing:-.01em}
 
 /* visual 부품 7종 — hook 장면에 끼워 넣는 재사용 그래픽 */
 .visual{opacity:0;transform:translateY(16px)}
@@ -211,11 +271,11 @@ body.theme-crew .surf{background:var(--card);box-shadow:-9px -9px 18px rgba(255,
  font-size:46px;font-weight:900;color:var(--accent2);font-variant-numeric:tabular-nums}
 .vring .vlabel{font-size:30px;color:var(--muted);font-weight:600}
 
-.vbars{display:flex;align-items:flex-end;gap:24px;height:200px}
-.vbars .vcol{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;height:100%;width:68px}
+.vbars{display:flex;align-items:flex-end;gap:28px;height:220px}
+.vbars .vcol{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;height:100%;width:118px}
 .vbars .vcol .vb{width:100%;background:var(--grad);border-radius:10px 10px 4px 4px;height:0%}
-.vbars .vcol .vv{font-size:22px;color:var(--accent2);font-weight:800}
-.vbars .vcol .vlb{font-size:22px;color:var(--muted)}
+.vbars .vcol .vv{font-size:30px;color:var(--accent2);font-weight:800}
+.vbars .vcol .vlb{font-size:24px;color:var(--muted);text-align:center;line-height:1.3}
 
 .vnodes{display:flex;align-items:flex-start;gap:0}
 .vnodes .vnode{display:flex;flex-direction:column;align-items:center;gap:10px;width:140px;flex-shrink:0;opacity:0;transform:scale(.7)}
@@ -272,15 +332,30 @@ body.theme-crew .surf{background:var(--card);box-shadow:-9px -9px 18px rgba(255,
 .flow .sub{display:block;font-size:24px;font-weight:500;color:var(--muted);margin-top:6px}
 .flow .foot{position:absolute;left:80px;right:80px;bottom:150px;font-size:32px;color:var(--muted);opacity:0}
 
-/* memo — 항상 종이색 카드(채널 불문 고정), 트림 컬러만 채널 액센트 */
-.memo{position:absolute;left:66px;right:66px;top:170px;bottom:150px;background:#fbf7f0;border-radius:40px;
- padding:64px 58px 50px;box-shadow:0 18px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:30px;overflow:hidden;opacity:0}
-.memo .tt{font-size:64px;font-weight:900;color:#1f1b14;line-height:1.18;border-bottom:5px dashed #d9cfb5;padding-bottom:22px}
-.memo .it{border-left:9px solid var(--accent);padding:4px 0 4px 28px;opacity:0;transform:translateY(14px)}
-.memo .nm{font-size:40px;font-weight:900;color:#1f1b14;line-height:1.3}
-.memo .nm .ic{height:1.35em;vertical-align:-0.36em;margin-right:.24em}
-.memo .ln{font-size:28px;color:#5d5545;font-weight:600;line-height:1.42;margin-top:4px}
-.memo .ft{font-size:26px;color:#7a7060;margin-top:auto;opacity:0}
+/* memo — 크루는 기존 종이색 카드, AI는 다크+컬러뱃지(2026-10-20 Design Canvas P6b "Week at a glance") */
+.memo{position:absolute;left:66px;right:66px;top:170px;bottom:150px;border-radius:40px;overflow:hidden;opacity:0}
+
+.theme-crew .memo{background:#fbf7f0;padding:64px 58px 50px;box-shadow:0 18px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:30px}
+.theme-crew .memo .tt{font-size:64px;font-weight:900;color:#1f1b14;line-height:1.18;border-bottom:5px dashed #d9cfb5;padding-bottom:22px}
+.theme-crew .memo .it{border-left:9px solid var(--accent);padding:4px 0 4px 28px;opacity:0;transform:translateY(14px)}
+.theme-crew .memo .nm{font-size:40px;font-weight:900;color:#1f1b14;line-height:1.3}
+.theme-crew .memo .nm .ic{height:1.35em;vertical-align:-0.36em;margin-right:.24em}
+.theme-crew .memo .ln{font-size:28px;color:#5d5545;font-weight:600;line-height:1.42;margin-top:4px}
+.theme-crew .memo .ft{font-size:26px;color:#7a7060;margin-top:auto;opacity:0}
+
+.theme-ai .memo{background:#0c0c12;border:1px solid rgba(255,255,255,.08);padding:58px 50px 40px;display:flex;flex-direction:column}
+.theme-ai .memo .mhead{display:flex;align-items:center;gap:18px;margin-bottom:12px}
+.theme-ai .memo .dot-logo{width:40px;height:40px;border-radius:12px;background:var(--badge-grad);flex-shrink:0}
+.theme-ai .memo .mlbl{font-size:24px;font-weight:800;color:var(--muted);letter-spacing:.06em}
+.theme-ai .memo .mtt{font-size:46px;font-weight:900;line-height:1.3;margin:16px 0 22px}
+.theme-ai .memo .row{display:flex;gap:26px;padding:28px 0;border-bottom:1px solid rgba(255,255,255,.14);opacity:0;transform:translateY(14px)}
+.theme-ai .memo .row:last-of-type{border-bottom:none}
+.theme-ai .memo .row .rnum-wrap{width:72px;flex-shrink:0}
+.theme-ai .memo .row .num{font-size:44px;font-weight:900;color:var(--rc);line-height:1;font-variant-numeric:tabular-nums}
+.theme-ai .memo .rt{font-size:30px;font-weight:800;color:var(--text);margin-bottom:10px}
+.theme-ai .memo .rl{display:flex;align-items:flex-start;gap:10px;font-size:23px;color:var(--muted);line-height:1.5;margin-top:6px}
+.theme-ai .memo .rl .dot{width:6px;height:6px;border-radius:50%;background:var(--faint);margin-top:10px;flex-shrink:0}
+.theme-ai .memo .ft{font-size:23px;color:var(--faint);margin-top:auto;padding-top:18px;opacity:0}
 """
 
 JS = r"""(() => {
@@ -327,6 +402,28 @@ window.render = (t) => {
     else if (kind === 'stroke' || kind === 'ring') { const len = parseFloat(el.dataset.len); el.style.strokeDashoffset = len * (1 - Math.max(0, Math.min(1, easeOut((t - s) / Math.max(0.05, e - s))))); }
     else if (kind === 'pop') { const q = Math.max(0, Math.min(1, p)); el.style.opacity = t > s ? 1 : 0; el.style.transform = `scale(${0.75 + 0.25 * q})`; }
     else if (kind === 'pan') { const dist = parseFloat(el.dataset.dist || '0'); const q = Math.max(0, Math.min(1, easeOut((t - s) / Math.max(0.05, e - s)))); el.style.transform = `translateY(${-dist * q}px)`; }
+    else if (kind === 'clipx') { const q = Math.max(0, Math.min(1, easeOut((t - s) / Math.max(0.05, e - s)))); el.style.clipPath = `inset(0 ${(1 - q) * 100}% 0 0)`; }
+  });
+  // 칩 순차 스캔 하이라이트 — data-hs~data-he 구간 동안만 .active (테두리 글로우 + 은은한 깜빡임)
+  document.querySelectorAll('.chip[data-hs]').forEach(ch => {
+    const hs = parseFloat(ch.dataset.hs) * SPEECH, he = parseFloat(ch.dataset.he) * SPEECH;
+    ch.classList.toggle('active', t >= hs && t < he);
+  });
+  // 연결선(점선) — 실제 칩 위치를 읽어 중심끼리 L자로 이으며 점선이 흐르듯 이동(marching dashes)
+  document.querySelectorAll('.connline').forEach(ln => {
+    const from = document.getElementById(ln.dataset.from), to = document.getElementById(ln.dataset.to);
+    const box = ln.closest('.chips');
+    if (from && to && box) {
+      const bb = box.getBoundingClientRect(), fb = from.getBoundingClientRect(), tb = to.getBoundingClientRect();
+      const x1 = fb.left + fb.width / 2 - bb.left, y1 = fb.top + fb.height / 2 - bb.top;
+      const x2 = tb.left + tb.width / 2 - bb.left, y2 = tb.top + tb.height / 2 - bb.top;
+      const mx = (x1 + x2) / 2;
+      ln.setAttribute('d', `M${x1} ${y1} L${mx} ${y1} L${mx} ${y2} L${x2} ${y2}`);
+    }
+    const s = parseFloat(ln.dataset.s) * SPEECH;
+    const q = Math.max(0, Math.min(1, (t - s) / 0.25));
+    ln.style.strokeDashoffset = `${-t * 18}`;
+    ln.style.opacity = q * 0.9;
   });
   document.querySelectorAll('.cursor').forEach(c => {
     const on = t >= parseFloat(c.dataset.from) && t < parseFloat(c.dataset.to);
@@ -436,12 +533,22 @@ def _visual(v: dict, s: float, e: float) -> str:
                 f'<div class="vlabel">{_fmt(v.get("label", ""))}</div></div>')
     if vt == "bars":
         items = v["items"]
-        vmax = max((_numval(it["value"]) for it in items), default=1) or 1
+        vals = [_numval(it["value"]) for it in items]
+        vmax = max(vals, default=1) or 1
+        vmin = min(vals, default=0)
+        rng = vmax - vmin
+        # 값이 서로 비슷하면(최대값의 20% 미만 차이) 막대 높이가 다 똑같아 보여 "고장난 것처럼" 읽힘 —
+        # 2026-10-20 탐님 피드백 이후: 그럴 때만 바닥을 55%로 띄워 차이를 과장해서 랭킹이 눈에 보이게 함
+        exaggerate = rng > 0 and rng < vmax * 0.2
         n = len(items)
         cols = []
         for i, it in enumerate(items):
             st = s + (e - s) * (i / max(n, 1)) * 0.7
-            pct = round(_numval(it["value"]) / vmax * 100)
+            val = _numval(it["value"])
+            if exaggerate:
+                pct = round(100 - (vmax - val) / rng * 45)
+            else:
+                pct = round(val / vmax * 100)
             cols.append(f'<div class="vcol"><div class="vv pg" data-kind="count" data-target="{it["value"]}" '
                         f'data-start="{st:.3f}" data-end="{st + 0.15:.3f}">0</div>'
                         f'<div class="vb pg" data-kind="vbar" data-pct="{pct}" data-start="{st:.3f}" data-end="{st + 0.15:.3f}"></div>'
@@ -486,20 +593,68 @@ def _page(sc: dict, brand: tuple, speech: float, voice_env: list | None = None) 
     t = sc["type"]
     theme = "ai" if brand[1].endswith("ai") else "crew"
     badge_txt = "AI" if theme == "ai" else "크루"
+    topbar = sc.get("topbar")
     if t == "evidence":
         tag = sc.get("tag", "OFFICIAL SOURCE")
         img_src = _img(sc["image"])
-        body = (f'<div class="evidence"><div class="kicker rv" data-frac="0">{_fmt(sc.get("kicker", ""))}</div>'
-                f'<div class="title">{_wblk(sc.get("title", ""), 0.0, 0.25)}</div>'
-                f'<div class="frame rv surf" data-at="0">'
+        header = ("" if topbar else
+                  f'<div class="kicker rv" data-frac="0">{_fmt(sc.get("kicker", ""))}</div>'
+                  f'<div class="title">{_wblk(sc.get("title", ""), 0.0, 0.25)}</div>')
+        body = (f'<div class="evidence{" topbar-mode" if topbar else ""}">{header}'
+                f'<div class="frame surf pg" data-kind="clipx" data-start="0.04" data-end="0.42">'
                 f'<div class="chrome"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>'
                 f'<span class="tag">{_fmt(tag)}</span></div>'
                 f'<div class="shot-wrap"><img class="shot pg" data-kind="pan" data-start="0.1" data-end="0.95" '
                 f'data-dist="{sc.get("pan", 160)}" src="{img_src}"></div></div>'
-                f'<div class="note rv" data-frac="0.3">{_fmt(sc.get("note", ""))}</div></div>')
+                f'<div class="note rv" data-frac="0.3">{_fmt(sc.get("note", ""))}</div>')
+        restlist = sc.get("restlist")
+        if restlist and topbar:
+            # 화면 캡처만으론 다 안 보이는 나머지 항목을 같은 실측 숫자로 큼직하게 이어서 — 좌우 트리밍 금지 피드백 이후 패턴
+            from PIL import Image as _PILImage
+            ip = Path(sc["image"]) if Path(sc["image"]).is_absolute() else ROOT / sc["image"]
+            iw, ih = _PILImage.open(ip).size
+            content_w = W - 50 - 220
+            frame_h = round(content_w * ih / iw) + 50
+            rl_top = 250 + frame_h + 26
+            rows = "".join(
+                f'<div class="rl-row pg" data-kind="pop" data-start="{0.55 + i * 0.05:.3f}" data-end="{0.55 + i * 0.05 + 0.08:.3f}">'
+                f'<span class="rk">{_fmt(r["rank"])}</span><span class="nm">{_fmt(r["name"])}</span><span class="tk">{_fmt(r["value"])}</span></div>'
+                for i, r in enumerate(restlist))
+            body += (f'<div class="restlist" style="top:{rl_top}px">'
+                     f'<div class="rl-lbl rv" data-frac="0.5">{_fmt(sc.get("restlist_label", "이어서 보면"))}</div>{rows}</div>')
+        body += "</div>"
     elif t == "hook":
         v = sc.get("visual")
-        if v:
+        spec = sc.get("specsheet")
+        chips = sc.get("chips")
+        if spec:
+            # 순위 행이 위에서부터 하나씩 "탁탁" 팝인(unfurl) — 2026-10-20 탐님 요청
+            rows = "".join(
+                f'<div class="sp pg" data-kind="pop" data-start="{0.015 * i:.3f}" data-end="{0.015 * i + 0.05:.3f}">'
+                f'<span class="k">{_fmt(r["k"])}</span><span class="v">{_fmt(r["v"])}</span></div>'
+                for i, r in enumerate(spec))
+            specbg = f'<div class="specbg rv" data-frac="0"><div class="lbl">{_fmt(sc.get("spec_label", "실측 데이터"))}</div>{rows}</div>'
+            if chips:
+                n = len(chips)
+                chip_divs = "".join(
+                    f'<div class="chip pg" data-kind="pop" data-start="{0.5 + i * 0.07:.3f}" data-end="{0.5 + i * 0.07 + 0.06:.3f}" '
+                    f'data-hs="{0.58 + i * 0.07:.3f}" data-he="{0.58 + i * 0.07 + 0.18:.3f}" id="chip{i}">'
+                    f'<div class="cv">{_fmt(c["value"])}</div><div class="cl">{_fmt(c.get("label", ""))}</div></div>'
+                    for i, c in enumerate(chips))
+                connect = sc.get("connect")
+                connline = ""
+                if connect and len(connect) == 2 and n >= 2:
+                    # 퍼센트 좌표 계산 대신 실제 칩 DOM 위치를 JS에서 읽어 선을 긋는다(그리드 추정 오차 방지)
+                    connline = (f'<svg class="connectline" style="position:absolute;inset:0;overflow:visible" pointer-events="none">'
+                                f'<path class="connline" data-s="0.78" data-from="chip{connect[0]}" data-to="chip{connect[1]}" '
+                                f'fill="none" stroke="var(--accent2)" stroke-width="3" stroke-linecap="round" stroke-dasharray="9 7"/></svg>')
+                chipgrid = f'<div class="chips">{connline}{chip_divs}</div>'
+            else:
+                chipgrid = ""
+            fg = ('<div class="fgmask">' + f'<div class="t">{_wblk(sc["text"], 0.02, 0.5 if (v or chips) else 1.0)}</div>'
+                  + (_visual(v, 0.5, 0.95) if v else "") + chipgrid + "</div>")
+            body = f'<div class="hook has-v has-spec">{specbg}{fg}</div>'
+        elif v:
             body = (f'<div class="hook has-v"><div class="t">{_wblk(sc["text"], 0.02, 0.5)}</div>'
                     + _visual(v, 0.5, 0.95) + '</div>')
         else:
@@ -569,37 +724,65 @@ def _page(sc: dict, brand: tuple, speech: float, voice_env: list | None = None) 
                 f'<div class="title">{_wblk(sc["title"], 0.0, 0.15)}</div>' + "".join(arrows) + "".join(cards)
                 + f'<div class="foot rv" data-frac="0.96">{_fmt(sc.get("foot", ""))}</div></div>')
     elif t == "memo":
-        items = "".join(
-            f'<div class="it rv" data-frac="{0.15 + i * 0.22:.3f}"><div class="nm">{_fmt(it["name"])}</div>'
-            + "".join(f'<div class="ln">{_fmt(x)}</div>' for x in it.get("lines", [])) + "</div>"
-            for i, it in enumerate(sc["items"]))
-        body = (f'<div class="memo rv" data-at="0">'
-                f'<div class="tt">{_fmt(sc["title"])}</div>{items}'
-                f'<div class="ft rv" data-frac="{0.15 + len(sc["items"]) * 0.22 + 0.1:.3f}">{_fmt(sc.get("foot", ""))}</div></div>')
+        if theme == "ai":
+            palette = ["#FF7A92", "#B59CFF", "#8FC1FF", "#7BE8AE", "#FFC168"]
+            rows = []
+            for i, it in enumerate(sc["items"]):
+                name = re.sub(r":[a-z_]+:", "", it["name"]).strip()
+                lines = "".join(f'<div class="rl"><span class="dot"></span>{_fmt(x)}</div>' for x in it.get("lines", []))
+                rows.append(f'<div class="row rv" data-frac="{0.15 + i * 0.22:.3f}" style="--rc:{palette[i % len(palette)]}">'
+                            f'<div class="rnum-wrap"><div class="num">{i + 1:02d}</div></div>'
+                            f'<div style="flex:1"><div class="rt">{_fmt(name)}</div>{lines}</div></div>')
+            body = (f'<div class="memo rv" data-at="0">'
+                    f'<div class="mhead"><div class="dot-logo"></div><div class="mlbl">AT A GLANCE</div></div>'
+                    f'<div class="mtt">{_fmt(sc["title"])}</div>' + "".join(rows)
+                    + f'<div class="ft rv" data-frac="{0.15 + len(sc["items"]) * 0.22 + 0.1:.3f}">{_fmt(sc.get("foot", ""))}</div></div>')
+        else:
+            items = "".join(
+                f'<div class="it rv" data-frac="{0.15 + i * 0.22:.3f}"><div class="nm">{_fmt(it["name"])}</div>'
+                + "".join(f'<div class="ln">{_fmt(x)}</div>' for x in it.get("lines", [])) + "</div>"
+                for i, it in enumerate(sc["items"]))
+            body = (f'<div class="memo rv" data-at="0">'
+                    f'<div class="tt">{_fmt(sc["title"])}</div>{items}'
+                    f'<div class="ft rv" data-frac="{0.15 + len(sc["items"]) * 0.22 + 0.1:.3f}">{_fmt(sc.get("foot", ""))}</div></div>')
     else:
         raise ValueError(f"모르는 장면 종류: {t}")
     srcnote = f'<div class="srcnote rv" data-frac="0.08">{_fmt(sc["source"])}</div>' if sc.get("source") else ""
+    # 짧은 컷 자막(2026-10-20 확정) — 볼드 없이, 문장 전체가 아니라 짧은 구 단위, 장면마다 같은 고정 위치
+    cap = sc.get("cap")
+    cap_html = f'<div class="cap2"><span class="rv" data-frac="0">{_fmt(cap)}</span></div>' if cap else ""
     if theme == "ai":
         sparks = "".join(
             f'<span class="spark" style="width:{3 + i % 3 * 2}px;height:{3 + i % 3 * 2}px" '
             f'data-ang="{i * 60 + 18}" data-r="{76 + (i % 3) * 18}" data-speed="{0.55 + (i % 4) * 0.13:.2f}" '
             f'data-phase="{i * 1.13:.2f}"></span>'
             for i in range(6))
-        corner = (f'<div class="avatarGroup"><div class="logo">BBAI</div>'
-                  f'<div class="picwrap">'
-                  f'<div class="glow"></div>'
-                  f'<div class="pic"><img src="{_img(AVATAR["open"])}"></div>'
-                  f'<svg class="ringhl" viewBox="0 0 196 196"><circle cx="98" cy="98" r="90" fill="none" '
-                  f'stroke="var(--accent2)" stroke-width="3" stroke-linecap="round" stroke-dasharray="70 495"/></svg>'
-                  f'{sparks}'
-                  f'</div></div>')
+        if topbar:
+            # 2026-10-20 틱톡 UI 분석 후 기본 레이아웃 확정: 아바타 우측 상단, 우측 150px·하단 250px 비움
+            corner = (f'<div class="topbar2"><div class="kicker2 rv" data-frac="0">{_fmt(topbar.get("kicker", ""))}</div>'
+                      f'<div class="title2">{_wblk(topbar.get("title", ""), 0.0, 0.2)}</div></div>'
+                      f'<div class="avatarGroupTop"><div class="picwrap">'
+                      f'<div class="glow"></div>'
+                      f'<div class="pic"><img src="{_img(AVATAR["open"])}"></div>'
+                      f'<svg class="ringhl" viewBox="0 0 154 154"><circle cx="77" cy="77" r="71" fill="none" '
+                      f'stroke="var(--accent2)" stroke-width="3" stroke-linecap="round" stroke-dasharray="55 390"/></svg>'
+                      f'{sparks}</div><div class="logo">BBAI</div></div>')
+        else:
+            corner = (f'<div class="avatarGroup"><div class="logo">BBAI</div>'
+                      f'<div class="picwrap">'
+                      f'<div class="glow"></div>'
+                      f'<div class="pic"><img src="{_img(AVATAR["open"])}"></div>'
+                      f'<svg class="ringhl" viewBox="0 0 196 196"><circle cx="98" cy="98" r="90" fill="none" '
+                      f'stroke="var(--accent2)" stroke-width="3" stroke-linecap="round" stroke-dasharray="70 495"/></svg>'
+                      f'{sparks}'
+                      f'</div></div>')
     else:
         corner = f'<div class="badge rv" data-frac="0.1">{badge_txt}</div>'
     js = JS.replace("%SPEECH%", f"{max(speech, 0.01):.3f}").replace("%VOICEENV%", json.dumps(voice_env or []))
     theme_css = _theme_css(theme)
     blobs = _blobs(theme)
     return (f"<html><head><meta charset='utf-8'><style>{theme_css}{CSS}</style></head>"
-            f"<body class='theme-{theme}'>{blobs}{body}{srcnote}"
+            f"<body class='theme-{theme}'>{blobs}{body}{srcnote}{cap_html}"
             f'{corner}<script>{js}</script></body></html>')
 
 
@@ -644,7 +827,7 @@ def render(spec_path: str) -> Path:
             pg.set_content(_page(sc, brand, speech if speech > 0 else dur, env))
             seg = work / f"s{i}.mp4"
             enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-i", "-",
-                                    "-i", str(raw), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                                    "-i", str(raw), "-c:v", "libx264", "-preset", "slow", "-crf", "16",
                                     "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", str(seg)],
                                    stdin=subprocess.PIPE)
             for k in range(int(dur * FPS) + 1):

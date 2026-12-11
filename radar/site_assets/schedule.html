@@ -1,0 +1,29 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>일정 — 삐빅</title>
+<style>
+:root{--bg:#f6f4fb;--card:#fff;--fg:#1c1830;--mut:#6b6783;--line:#e4e0f0;--ok:#1f9d63;--warn:#c47a10;--ca:#2f7ff5;--cb:#8b5cf6;--cc:#f07a22}
+@media (prefers-color-scheme:dark){:root{--bg:#0d0a17;--card:#171325;--fg:#f1eefb;--mut:#a39cc0;--line:#2a2440;--ok:#4cd695;--warn:#f0b24a;--ca:#6aa5ff;--cb:#a98bff;--cc:#ffa35c;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:'Apple SD Gothic Neo','Noto Sans KR',system-ui,sans-serif;line-height:1.45}
+.pg{padding-inline:16px;padding-block:14px 48px;max-width:640px;margin-inline:auto}h1{font-size:22px;margin:4px 0 12px}
+.day{margin:20px 0 8px;font-weight:800;color:var(--mut);font-size:15px}
+.t-A{--tc:var(--ca)}.t-B{--tc:var(--cb)}.t-C{--tc:var(--cc)}
+.card{background:var(--card);border:2px solid var(--tc);border-radius:14px;padding:12px;margin-bottom:10px}
+.when{font-size:13px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.badge{font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:var(--tc);color:#fff}
+.title{font-weight:800;margin:6px 0;word-break:keep-all}.st{font-size:13px;font-weight:700}.ok{color:var(--ok)}.warn{color:var(--warn)}
+a.btn{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--fg);text-decoration:none;font-size:14px;font-weight:700;margin-top:6px}
+</style></head><body><!--NAV--><div class="pg"><h1>발행 일정</h1><div id="list"></div></div>
+<script>
+fetch("review-data.json?"+Date.now()).then(function(r){return r.json()}).then(function(D){
+  var l=document.getElementById("list"),cur="";
+  D.schedule.sort(function(a,b){return (a.date+a.time)<(b.date+b.time)?-1:1}).forEach(function(r){
+    if(r.date!==cur){cur=r.date;var h=document.createElement("div");h.className="day";h.textContent=r.date.slice(5).replace("-","/");l.appendChild(h)}
+    var c=document.createElement("div");c.className="card t-"+r.type;
+    var live=Date.now()>=new Date(r.date+"T"+r.time+":00+09:00").getTime();
+    c.innerHTML='<div class="when"><span class="badge">'+r.type+'</span><span>'+r.time+' · '+r.ch+'</span></div><div class="title"></div><div class="st"></div>';
+    c.querySelector(".title").textContent=r.title;
+    var s=c.querySelector(".st");s.textContent="유튜브: "+r.yt+" · 틱톡: "+r.tt;s.className="st "+(String(r.yt).indexOf("예약")===0?"ok":"warn");
+    if(r.ytid&&live){var a=document.createElement("a");a.className="btn";a.target="_blank";a.rel="noopener";a.href="https://www.youtube.com/shorts/"+r.ytid;a.textContent="유튜브 쇼츠 보기";c.appendChild(a)}
+    else if(r.ytid){var p=document.createElement("div");p.className="st";p.style.color="var(--mut)";p.textContent="공개 전 · "+r.date.slice(5)+" "+r.time+" 공개";c.appendChild(p)}
+    l.appendChild(c)})
+}).catch(function(){document.getElementById("list").textContent="불러오기에 실패했어요"})
+</script></body></html>

@@ -35,7 +35,7 @@ INTROS = {"bignews": 1.4, "dance": round(4 * 60 / 128 + 0.22 + 0.5, 3), "fly": 2
           "fireworks": 2.32, "lightbulb": 2.32, "unbox": 2.32}
 SR = 44100
 INTRO_SPEED = 2.0   # 오프닝을 몇 배속으로 (2 = 절반 길이)
-VOICE = {"tts": "clova", "speaker": "ndain", "speed": "-2"}   # 숏폼은 조금 빠르게   # 장면표에서 "voice2": {...} 로 바꿀 수 있음
+VOICE = {"tts": "clova", "speaker": "ndain", "speed": "-3"}   # 숏폼은 빠르게 (2026-10-22: -2→-3, A·C 속도 한 단계 업)   # 장면표에서 "voice2": {...} 로 바꿀 수 있음
 TTS_CACHE = ROOT / "data" / "tts_cache"    # 같은 문장·화자는 다시 돈 내고 만들지 않는다
 
 
@@ -1098,7 +1098,7 @@ def render(spec_path: str) -> Path:
                                  spec.get("keyword") or scenes[0]["kicker"], ik, spec.get("acc", ""), spec.get("char", "ai")))   # 오프닝 좌상단 대표 키워드 → 썸네일·저장 목록 구분
             seg = work / f"s{i}.mp4"
             enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-i", "-",
-                                    "-i", str(work / f"s{i}.wav"), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                                    "-i", str(work / f"s{i}.wav"), "-c:v", "libx264", "-preset", "slow", "-crf", "16",
                                     "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-shortest", str(seg)],
                                    stdin=subprocess.PIPE)
             for k in range(int(dur * FPS) + 1):

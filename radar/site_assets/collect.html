@@ -1,0 +1,10 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>수집 — 이슈레이더</title>
+<style>
+html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:#f3f3f0;font-family:-apple-system,"Apple SD Gothic Neo",sans-serif}
+.sub{display:flex;gap:8px;padding:8px 12px;background:#e8e7e2}.sub button{flex:1;min-height:42px;border:0;border-radius:10px;background:#fff;color:#1f2a37;font-weight:700;font-size:14px}.sub button.on{background:#3987e5;color:#fff}
+iframe{flex:1;width:100%;border:0}
+</style></head><body><!--NAV--><div class="sub"><button class="on" data-s="index.html">트렌드 계기판</button><button data-s="log.html">수집 로그</button></div>
+<iframe id="f" src="index.html" title="수집"></iframe>
+<script>var f=document.getElementById("f");document.querySelectorAll(".sub button").forEach(function(b){b.onclick=function(){document.querySelectorAll(".sub button").forEach(function(x){x.classList.remove("on")});b.classList.add("on");f.src=b.dataset.s}})</script>
+</body></html>
